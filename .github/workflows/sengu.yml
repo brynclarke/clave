@@ -1,0 +1,20 @@
+name: Shikinen Sengu Clean-Lot & Zero-Float Referee
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+jobs:
+  clean-lot-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.11 (stdlib only — zero pip dependencies)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run 11-Gate Bare-Metal Sengu Clean-Lot Rebuild
+        run: sh ci/sengu_clean_lot.sh
+      - name: Run C99/Python Bit-Exact Preflight
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -I -B clave_kernel.py preflight

@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*.so
+*.dylib
+*.dll
+.clave/
+.clave_*/
+.DS_Store
