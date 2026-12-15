@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lane 2 Starter · The Dial (`watchcase-rotates-hairspring` / `crumb-wakes-dough`).
+"""Lane 2 Reference Module: Periodic & Finite Graph Coordination-Shell Horizons.
 
 Permutation-invariant coordination-shell & automorphism-orbit horizon operator on finite and
 periodic crystal graphs, certifying exact finite-cutoff indistinguishability radii R_min.

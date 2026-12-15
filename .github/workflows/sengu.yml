@@ -1,4 +1,4 @@
-name: Shikinen Sengu Clean-Lot & Zero-Float Referee
+name: Zero-Float Certificate & Clean-Lot CI
 
 on:
   push:
@@ -6,15 +6,20 @@ on:
   pull_request:
 
 jobs:
-  clean-lot-verify:
+  verify-certificates-and-clean-lot:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.9', '3.11', '3.12']
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Python 3.11 (stdlib only — zero pip dependencies)
+      - name: Set up Python ${{ matrix.python-version }} (stdlib only — zero pip packages)
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-      - name: Run 11-Gate Bare-Metal Sengu Clean-Lot Rebuild
+          python-version: ${{ matrix.python-version }}
+      - name: Run verify_white.py Unit & Security Test Suite
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -I -B -m unittest discover -s tests -v
+      - name: Run 11-Stage Clean-Lot Rebuild & Zero-Float Certificate Verification
         run: sh ci/sengu_clean_lot.sh
-      - name: Run C99/Python Bit-Exact Preflight
-        run: PYTHONDONTWRITEBYTECODE=1 python3 -I -B clave_kernel.py preflight

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PCP O(1) Live-Execution Claim Spot-Auditor (`thimble-catches-forger` / `bailiff-unseals-blemish`)."""
+"""Randomized Live-Callable Spot Auditor for Registered Numerical Claims."""
 
 import importlib
 import json

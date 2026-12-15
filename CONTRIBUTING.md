@@ -1,18 +1,22 @@
 # Contributing to `clave`
 
-`clave` is an open, transparent 12-day mathematical hackathon (`Dec 14–25, 2026`) run in the public domain of goodwill (`MIT` license). There are no sign-up forms, no credential gates, and no status hierarchies—the Git log and the zero-float referee (`referee/verify_white.py`) are the entire governance layer.
+`clave` is an open 12-day mathematical sprint (`Dec 14–25, 2026`, `MIT` license). There are no sign-up forms or credential gates—the Git log and the zero-float referee (`referee/verify_white.py`) are the entire governance layer.
 
-## How to Contribute (Starting Day 1)
+## Fastest Way to Start (`< 5 Minutes`)
 
-1. **Declarative Proof Certificates Only (`certs/community/*.cert.json`):**
-   To keep verification deterministic, fast, and immune to arbitrary code execution, community milestones are submitted as pure JSON proof certificates rather than executable solver binaries or Python/C plugins. You may use any tool you like offline (MIP solvers, SAT solvers, C/Rust/CUDA, Lean, computer algebra, or autonomous coding agents) to *discover* a witness, then export the witness to `certs/community/<descriptive_slug>.cert.json` following `certs/SCHEMA.md`.
-2. **Verify Locally Before Opening a Pull Request (< 5s):**
+Open **[`GOOD_FIRST_CERTS.md`](GOOD_FIRST_CERTS.md)**, pick an unclaimed target from Rung 1, Rung 2, or Rung 3, and run one of the three `< 85`-line pure-stdlib starter generators in `examples/`:
 
 ```sh
-python3 -I -B clave.py white certs/community/<descriptive_slug>.cert.json
+python3 -I -B examples/mint_carry_crossover.py --q 2049 --out certs/community/wedge_q2049_n225.cert.json
+python3 -I -B clave.py white
+python3 -I -B -m unittest discover -s tests -v
 ```
 
-3. **Zero Floating-Point Tokens:**
-   `referee/verify_white.py` bans floating-point literals in its own AST and rejects decimal or scientific-notation strings in `.cert.json` files. Use exact integers or `"numerator/denominator"` strings.
-4. **Bug Reports & Referee Tightening:**
-   If you find a mathematical gap, an edge case in `verify_white.py`, or a cleaner verification algorithm that preserves the zero-float AST invariant and stdlib-only portability, open an issue or pull request with a minimal reproducing test case.
+## Rules for Community Certificates (`certs/community/*.cert.json`)
+
+1. **Declarative JSON Proofs Only (Zero Code Execution):**
+   Community milestones are submitted as pure JSON proof certificates (`certs/community/<slug>.cert.json`) conforming to [`certs/SCHEMA.md`](certs/SCHEMA.md). You may use any offline tool (MIP/SAT solvers, C/Rust/CUDA, Lean, computer algebra, or coding agents) to *discover* a witness, then export it to exact rational JSON.
+2. **Zero Floating-Point Tokens:**
+   `referee/verify_white.py` bans `float` literals in its own AST and rejects decimal or scientific-notation strings (`1.5`, `1e-3`) in `.cert.json` files. Use exact integers or `"numerator/denominator"` strings.
+3. **Bug Reports & Referee Tests:**
+   If you find an edge case in `referee/verify_white.py`, add a reproducing unit test in `tests/test_verify_white.py` and open an issue or pull request.

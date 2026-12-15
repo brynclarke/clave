@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lane 4 Starter · The Mirror (`shutter-spares-bowler` / `crumb-wakes-dough`).
+"""Lane 4 Reference Module: 2-Adic / q-Adic Skew Carry-Wedge Spectral Operator.
 
 Fast float64 carry-wedge scan that AUTOMATICALLY escalates to SO(2)-invariant 160-bit
 pure-integer Machin-pi complex disk arithmetic (provable Lagrange + rounding collar,

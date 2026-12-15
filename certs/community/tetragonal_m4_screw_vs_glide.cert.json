@@ -1,0 +1,122 @@
+{
+  "kind": "blind_crystal_pair",
+  "pairs": [
+    {
+      "blind_cutoff_d2": "18",
+      "crystal_a": {
+        "gram_matrix": [
+          [
+            "16",
+            "0",
+            "0"
+          ],
+          [
+            "0",
+            "16",
+            "0"
+          ],
+          [
+            "0",
+            "0",
+            "32"
+          ]
+        ],
+        "period_layers": 4,
+        "sites": [
+          [
+            "0",
+            "0",
+            "0"
+          ],
+          [
+            "1/4",
+            "0",
+            "1/4"
+          ],
+          [
+            "1/4",
+            "1/4",
+            "1/2"
+          ],
+          [
+            "0",
+            "1/4",
+            "3/4"
+          ]
+        ]
+      },
+      "crystal_b": {
+        "gram_matrix": [
+          [
+            "16",
+            "0",
+            "0"
+          ],
+          [
+            "0",
+            "16",
+            "0"
+          ],
+          [
+            "0",
+            "0",
+            "128"
+          ]
+        ],
+        "period_layers": 8,
+        "sites": [
+          [
+            "0",
+            "0",
+            "0"
+          ],
+          [
+            "1/4",
+            "0",
+            "1/8"
+          ],
+          [
+            "1/4",
+            "1/4",
+            "1/4"
+          ],
+          [
+            "1/2",
+            "1/4",
+            "3/8"
+          ],
+          [
+            "1/2",
+            "1/2",
+            "1/2"
+          ],
+          [
+            "3/4",
+            "1/2",
+            "5/8"
+          ],
+          [
+            "3/4",
+            "3/4",
+            "3/4"
+          ],
+          [
+            "0",
+            "3/4",
+            "7/8"
+          ]
+        ]
+      },
+      "id": "tetragonal_m4_screw_vs_glide",
+      "physical_scale_angstrom": "3/2",
+      "qualifies_white_dozen": true,
+      "require_wl_blind": true,
+      "separator": {
+        "kind": "beyond_cutoff_radial",
+        "sep_cutoff_d2": "20"
+      },
+      "topology_family": "tetragonal_screw_framework",
+      "wl_rounds": 4
+    }
+  ]
+}

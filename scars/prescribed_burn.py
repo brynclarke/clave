@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serotinous Prescribed Adversarial Burn (`brushfire-thaws-resin`).
+"""Boundary Perturbation Stress-Tester Across Registered Claims.
 
 Runs boundary perturbations across registered frontier claims: surviving claims harden;
 cracking claims trigger orbital swap and unseal a new resin-locked research question!

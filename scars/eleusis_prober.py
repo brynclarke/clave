@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Eleusis Active Boundary Counter-Card Prober (`joker-baits-croupier`).
+"""Automated Parametric Counterexample Search on Level-2 Dyadic Spur Conjectures.
 
 Deals 1-parameter odd-multiplier cards q = 5, 7, 9, ... from scratch against the conjectured
 universal level-2 law '(q-2)*2^e always dominates (q-4)*2^e', discovering the exact first

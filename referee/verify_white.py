@@ -30,6 +30,7 @@ import hashlib
 import itertools
 import json
 from pathlib import Path
+import stat
 import sys
 
 BANNED_MODULES = {"math", "cmath", "numpy", "scipy", "decimal"}
@@ -38,29 +39,56 @@ BANNED_TYPE_NAMES = {"fl" + "oat", "com" + "plex"}
 
 # Official 22 PESPlib benchmark instances (timpasslib.aalto.fi/pesplib.html, Dec 2026):
 #   name -> (events, activities, best_primal_slack_2026, best_unverified_lb_2026)
+# True (n_events, n_arcs, best_primal_2026, best_unverified_lb_2026) verified from Aalto set-01/02/03 tarballs
+# (Note: pesplib.html summary table included `#` comment lines on Set-01 [+1], Set-02 [+3], and R4L2 [10755 vs 10735]).
 OFFICIAL_PESPLIB_2026 = {
-    "R1L1": (3664, 6386, 29824049, 20230655),
-    "R1L2": (3668, 6544, 30055723, 19414800),
-    "R1L3": (4184, 7032, 28339653, 18786300),
-    "R1L4": (4760, 8529, 25877852, 16822200),
-    "R2L1": (4156, 7362, 39943601, 25082000),
-    "R2L2": (4204, 7564, 38783647, 24867400),
-    "R2L3": (5048, 8287, 36765606, 23152300),
-    "R2L4": (7660, 13174, 31497313, 18941500),
-    "R3L1": (4516, 9146, 42089847, 25077800),
-    "R3L2": (4452, 9252, 43281389, 25272600),
-    "R3L3": (5724, 11170, 37654146, 21642500),
-    "R3L4": (8180, 15658, 31553558, 16479500),
-    "R4L1": (4932, 10263, 46345944, 27243900),
-    "R4L2": (5048, 10755, 46062018, 26368200),
-    "R4L3": (6368, 13239, 43245224, 22701400),
-    "R4L4": (8384, 17755, 35799285, 17961400),
-    "BL1": (2688, 7988, 6134104, 3668148),
-    "BL2": (2606, 7488, 6282830, 3943811),
-    "BL3": (3044, 9311, 6337431, 3571976),
-    "BL4": (3816, 13502, 5775151, 3131491),
+    "R1L1": (3664, 6385, 29824049, 20230655),
+    "R1L2": (3668, 6543, 30055723, 19414800),
+    "R1L3": (4184, 7031, 28339653, 18786300),
+    "R1L4": (4760, 8528, 25877852, 16822200),
+    "R2L1": (4156, 7361, 39943601, 25082000),
+    "R2L2": (4204, 7563, 38783647, 24867400),
+    "R2L3": (5048, 8286, 36765606, 23152300),
+    "R2L4": (7660, 13173, 31497313, 18941500),
+    "R3L1": (4516, 9145, 42089847, 25077800),
+    "R3L2": (4452, 9251, 43281389, 25272600),
+    "R3L3": (5724, 11169, 37654146, 21642500),
+    "R3L4": (8180, 15657, 31553558, 16479500),
+    "R4L1": (4932, 10262, 46345944, 27243900),
+    "R4L2": (5048, 10735, 46062018, 26368200),
+    "R4L3": (6368, 13238, 43245224, 22701400),
+    "R4L4": (8384, 17754, 35799285, 17961400),
+    "BL1": (2688, 7985, 6134104, 3668148),
+    "BL2": (2606, 7485, 6282830, 3943811),
+    "BL3": (3044, 9308, 6337431, 3571976),
+    "BL4": (3816, 13499, 5775151, 3131491),
     "R1L1v": (3664, 6495, 42391128, 29620775),
     "R4L4v": (8384, 18020, 60097211, 32296041),
+}
+
+OFFICIAL_PESPLIB_SHA256 = {
+    "R1L1": "b35e1f0b3c906db234f98af62f6f540630ccbe59cc6406361ceeb22b1f88c545",
+    "R1L2": "b60fbf721dff2a8fbf3d579390782f87a9a2333c406423ea8d93b77be0690629",
+    "R1L3": "37932997425d4505dbab3a03ddf042ab0c2632b13e45f37b4516534f977096a6",
+    "R1L4": "e185a64a2034caedf32a1ff3e81507c2c6784bc5bde9fafedc640480b72193a5",
+    "R2L1": "dbcded37a62d43dc7b1795521fdec6943d6d716b686720979ef7462683723683",
+    "R2L2": "555c1b0d4165c4dd7412a42bdcfeedc00b0270a0237f179515f980a7cbabd81c",
+    "R2L3": "589764b56f5ed7ebf792b8411a049435ce2ef975d8f7fa33ec671582b58640d6",
+    "R2L4": "5126371c30f221ba4e8937e44cac5b2190d32d8b6a09bff2ae985c6f131cd2be",
+    "R3L1": "c17d54ba0e40f958aec8e947a6eb000efa4390d2e94b5d9166106bc32bd7361a",
+    "R3L2": "2465733f5e4e9b58f3f9a64c0d8b9b61346993656dfc0ec874b6ce32bc4423e6",
+    "R3L3": "98896d60a3c6e277e7a890a93547e69e89018c1d313f8dca41e625e96d787add",
+    "R3L4": "117525bb2db5eb8c53076e2056d6735b3413dae94b83e4eb6dab90ff1055d86e",
+    "R4L1": "3042bd648680b3b40428708049c8b49e830127b4e73437280add84fc31dde989",
+    "R4L2": "8f5d90173e1cd575b168db84d227e10abc9c64d8502037ad2bad5e849b21baf1",
+    "R4L3": "9aea2d21dfeb0ddc60e130247b9d74f3c7ca4a16e21822a32b8c6827b2522f33",
+    "R4L4": "c7d9b369b0657253b9391bb09475f8d44e7bb9dbf93c85ccb41e4a2986c3872d",
+    "BL1": "154b0ef1a4a28aedf24bf437b88e3b2dce9b0a37e29fb7683a6f38d30c980a24",
+    "BL2": "d237c73315fd2562f3d25d5e02f5a64f3e23999d161aeb73592d6268648b5335",
+    "BL3": "49f1cf43c137a2d62685d810eb6459f8c67459193e5f5f56f61cbdc62d8fe80d",
+    "BL4": "f10a66ac7d2a5575753f17a2c1770e0da1fd330100d11f60418ad6bfe3f4de5c",
+    "R1L1v": "58956e9e3c7a7139c1001e5741bd3778d0a2ac338eeb1630d8346f25adde7493",
+    "R4L4v": "41df22bbe6d28833779a7f0ce24dcbf8f5520b9cead5bfc8f654809c0f990e47",
 }
 
 
@@ -81,16 +109,85 @@ def enforce_zero_float_taboo() -> str:
     return hashlib.sha256(src_bytes).hexdigest()[:16]
 
 
+MAX_CERT_BYTES = 4 * 1024 * 1024
+MAX_CSV_BYTES = 5 * 1024 * 1024
+MAX_TOKEN_CHARS = 2048
+MAX_INT_BITS = 8192
+MAX_PESP_EVENTS = 25000
+MAX_PESP_ARCS = 60000
+MAX_PESP_CUTS = 25000
+MAX_WEDGE_Q = 65537
+MAX_WEDGE_N_STAR = 1600
+MAX_SYRACUSE_EXHAUSTIVE_N = 9
+MAX_CENTRAL_M = 600
+MAX_PREFIX_N = 400
+MAX_PREFIX_NODES = 100000
+MAX_CRYSTAL_SITES = 512
+MAX_WL_ROUNDS = 8
+MAX_SO3_ATOMS = 2000
+MAX_SO3_BREAK_R2 = 4096
+
+
+def _as_bounded_int(val, label: str = "int") -> int:
+    if isinstance(val, bool) or not isinstance(val, int):
+        if isinstance(val, str) and len(val) <= MAX_TOKEN_CHARS and val.lstrip("-").isdigit():
+            iv = int(val)
+        else:
+            raise ValueError(f"Expected exact integer for {label}, got {val!r}")
+    else:
+        iv = val
+    if iv.bit_length() > MAX_INT_BITS:
+        raise ValueError(f"Integer bit-length {iv.bit_length()} exceeds {MAX_INT_BITS} limit on {label}")
+    return iv
+
+
 def q_from(val) -> Fraction:
     if isinstance(val, int) and not isinstance(val, bool):
+        if val.bit_length() > MAX_INT_BITS:
+            raise ValueError("Rational integer token exceeds bit-length cap")
         return Fraction(val, 1)
     if isinstance(val, str):
+        if len(val) > MAX_TOKEN_CHARS:
+            raise ValueError(f"Rational string length {len(val)} exceeds {MAX_TOKEN_CHARS}-char DoS cap")
         if "." in val or "e" in val.lower():
             raise ValueError(f"Decimal/scientific notation forbidden in `.cert.json`: {val!r} (use 'p/q' or int)")
-        return Fraction(val)
-    if isinstance(val, list) and len(val) == 2 and all(isinstance(x, int) for x in val):
+        f = Fraction(val)
+        if f.numerator.bit_length() > MAX_INT_BITS or f.denominator.bit_length() > MAX_INT_BITS:
+            raise ValueError("Rational numerator/denominator exceeds bit-length cap")
+        return f
+    if isinstance(val, list) and len(val) == 2 and all(isinstance(x, int) and not isinstance(x, bool) for x in val):
+        if val[0].bit_length() > MAX_INT_BITS or val[1].bit_length() > MAX_INT_BITS:
+            raise ValueError("Rational pair exceeds bit-length cap")
         return Fraction(val[0], val[1])
     raise ValueError(f"Invalid exact rational token: {val!r}")
+
+
+def _resolve_sandboxed_pesplib_csv(raw_rel: str) -> Path:
+    """Confine `instance_csv_path` strictly to regular, non-symlink `.csv` files inside `harbors/pesplib/`."""
+    if not isinstance(raw_rel, str) or not raw_rel.strip():
+        raise ValueError("Empty instance_csv_path")
+    rel = Path(raw_rel)
+    if rel.is_absolute() or ".." in rel.parts or rel.suffix.lower() not in (".csv", ".txt"):
+        raise ValueError(f"Unsafe instance_csv_path `{raw_rel}`: must be a relative `.csv` inside `harbors/pesplib/`")
+    repo_root = Path(__file__).resolve().parent.parent
+    sandbox_dir = (repo_root / "harbors" / "pesplib").resolve()
+    cand = repo_root / rel
+    cur = cand
+    while cur != repo_root and cur != cur.parent:
+        if cur.exists() and cur.is_symlink():
+            raise ValueError(f"Symlink forbidden in instance_csv_path: `{raw_rel}`")
+        cur = cur.parent
+    if not cand.exists():
+        raise ValueError(f"PESPlib CSV not found inside sandbox: `{raw_rel}`")
+    st = cand.lstat()
+    if not stat.S_ISREG(st.st_mode):
+        raise ValueError(f"Non-regular file forbidden in instance_csv_path: `{raw_rel}`")
+    if st.st_size > MAX_CSV_BYTES:
+        raise ValueError(f"PESPlib CSV exceeds {MAX_CSV_BYTES}-byte limit: `{raw_rel}`")
+    resolved = cand.resolve(strict=True)
+    if resolved.parent != sandbox_dir:
+        raise ValueError(f"Path `{raw_rel}` escapes `harbors/pesplib/` sandbox")
+    return resolved
 
 
 def _ceil_frac(q: Fraction) -> int:
@@ -120,18 +217,22 @@ SO3_CUBIC_24 = _proper_cubic_so3_rotations()
 
 
 def _load_pesp_arcs(cert: dict) -> tuple:
-    n_events = int(cert["n_events"])
+    n_events = _as_bounded_int(cert["n_events"], "n_events")
+    if not (1 <= n_events <= MAX_PESP_EVENTS):
+        raise ValueError(f"n_events={n_events} outside [1, {MAX_PESP_EVENTS}]")
     arcs = {}
     if "arcs" in cert:
+        if len(cert["arcs"]) > MAX_PESP_ARCS:
+            raise ValueError(f"Arc count {len(cert['arcs'])} exceeds {MAX_PESP_ARCS} cap")
         for row in cert["arcs"]:
-            aid, u, v, ell, up, w = [int(x) for x in row]
+            aid, u, v, ell, up, w = [_as_bounded_int(x, "arc_field") for x in row]
             if not (0 <= u < n_events and 0 <= v < n_events and 0 <= ell <= up and w >= 0):
                 raise ValueError(f"Invalid PESP arc {row}")
             if aid in arcs:
                 raise ValueError(f"Duplicate PESP arc id {aid}")
             arcs[aid] = (u, v, ell, up, w)
     elif "instance_csv_path" in cert:
-        csv_path = Path(cert["instance_csv_path"])
+        csv_path = _resolve_sandboxed_pesplib_csv(cert["instance_csv_path"])
         raw_rows = []
         nodes = set()
         for line in csv_path.read_text(encoding="utf-8").splitlines():
@@ -148,8 +249,8 @@ def _load_pesp_arcs(cert: dict) -> tuple:
         shift = -1 if (min(nodes) == 1 and max(nodes) == n_events) else 0
         for aid, orig, targ, ell, up, w in raw_rows:
             u, v = orig + shift, targ + shift
-            if not (0 <= u < n_events and 0 <= v < n_events and 0 <= ell <= up and w >= 0):
-                raise ValueError(f"Invalid PESPlib CSV arc {(aid, orig, targ, ell, up, w)}")
+            if not (0 <= u < n_events and 0 <= v < n_events and 0 <= ell <= up and w >= 0) or aid in arcs:
+                raise ValueError(f"Invalid or duplicate PESPlib CSV arc {(aid, orig, targ, ell, up, w)}")
             arcs[aid] = (u, v, ell, up, w)
     else:
         raise ValueError("pesp_farkas_dual requires either `arcs` or `instance_csv_path`")
@@ -162,7 +263,9 @@ def _load_pesp_arcs(cert: dict) -> tuple:
 
 
 def _verify_kirchhoff_cycle(n_events: int, arcs: dict, signed_arcs: list, cid: str) -> tuple:
-    balance = [0] * n_events
+    if not signed_arcs:
+        raise ValueError(f"Empty signed_arcs in cycle `{cid}`")
+    balance = {}
     ell_sum = 0
     pos_arcs, neg_arcs = [], []
     seen = set()
@@ -172,22 +275,26 @@ def _verify_kirchhoff_cycle(n_events: int, arcs: dict, signed_arcs: list, cid: s
             raise ValueError(f"Invalid signed arc {(aid, sgn)} in cycle `{cid}`")
         seen.add(aid)
         u, v, ell, _up, _w = arcs[aid]
-        balance[u] -= sgn
-        balance[v] += sgn
+        if not (0 <= u < n_events and 0 <= v < n_events):
+            raise ValueError(f"Vertex out of range in cycle `{cid}`")
+        balance[u] = balance.get(u, 0) - sgn
+        balance[v] = balance.get(v, 0) + sgn
         ell_sum += sgn * ell
         if sgn == 1:
             pos_arcs.append(aid)
         else:
             neg_arcs.append(aid)
-    if any(b != 0 for b in balance):
+    if any(b != 0 for b in balance.values()):
         raise ValueError(f"Cycle `{cid}` violates Kirchhoff vertex conservation")
     return ell_sum, pos_arcs, neg_arcs
 
 
 def verify_pesp_farkas_dual(cert: dict) -> dict:
-    T = int(cert["period_T"])
-    if T < 2:
-        raise ValueError("period_T must be >= 2")
+    T = _as_bounded_int(cert["period_T"], "period_T")
+    if not (2 <= T <= 100000):
+        raise ValueError("period_T must lie in [2, 100000]")
+    if len(cert.get("cycle_cuts", [])) > MAX_PESP_CUTS:
+        raise ValueError("cycle_cuts count exceeds DoS cap")
     n_events, arcs, canon_sha = _load_pesp_arcs(cert)
 
     inst_name = cert.get("pesplib_instance")
@@ -195,10 +302,11 @@ def verify_pesp_farkas_dual(cert: dict) -> dict:
         if inst_name not in OFFICIAL_PESPLIB_2026:
             raise ValueError(f"Unknown official PESPlib instance `{inst_name}`")
         exp_ev, exp_act, _best_p, _best_lb = OFFICIAL_PESPLIB_2026[inst_name]
-        if T != 60 or n_events != exp_ev or len(arcs) != exp_act:
+        exp_sha = OFFICIAL_PESPLIB_SHA256[inst_name]
+        if T != 60 or n_events != exp_ev or len(arcs) != exp_act or canon_sha != exp_sha:
             raise ValueError(
-                f"PESPlib `{inst_name}` topology mismatch: got (T={T}, V={n_events}, A={len(arcs)}), "
-                f"expected (T=60, V={exp_ev}, A={exp_act})"
+                f"PESPlib `{inst_name}` topology/SHA256 mismatch: got (T={T}, V={n_events}, A={len(arcs)}, sha={canon_sha[:16]}), "
+                f"expected (T=60, V={exp_ev}, A={exp_act}, sha={exp_sha[:16]})"
             )
 
     dual_lhs_by_arc = {aid: Fraction(0, 1) for aid in arcs}
@@ -244,6 +352,8 @@ def verify_pesp_farkas_dual(cert: dict) -> dict:
             k_cycles[kid] = (s_map, Fraction(-ell_sum, 1))
 
         derived = []
+        if len(dag.get("steps", [])) > MAX_PESP_CUTS:
+            raise ValueError("cg_mir_dag steps exceed DoS cap")
         for idx, step in enumerate(dag.get("steps", [])):
             c_vec = {}
             d_vec = {}
@@ -615,10 +725,12 @@ def _certify_q3_exhaustive_small(n_max: int = 5) -> dict:
 
 def _verify_prefix_partition_and_negbin(gcert: dict) -> dict:
     """Verify a declarative Negative-Binomial prefix-tree global M_n(2, q) cover over ALL (q-1)*q^{n-1} units."""
-    q = int(gcert["q"])
-    n = int(gcert["n"])
-    if q < 3 or q % 2 == 0 or n < 2:
-        raise ValueError(f"Invalid global prefix cert parameters q={q}, n={n}")
+    q = _as_bounded_int(gcert["q"], "q")
+    n = _as_bounded_int(gcert["n"], "n")
+    if not (3 <= q <= MAX_WEDGE_Q and q % 2 == 1 and 2 <= n <= MAX_PREFIX_N):
+        raise ValueError(f"Global prefix cert parameters (q={q}, n={n}) outside [3..{MAX_WEDGE_Q}, 2..{MAX_PREFIX_N}]")
+    if len(gcert["pruned_prefixes"]) + len(gcert["surviving_leaves"]) > MAX_PREFIX_NODES:
+        raise ValueError("Prefix tree node count exceeds DoS cap")
     c_lo, c_hi = q_from(gcert["enclosure"][0]), q_from(gcert["enclosure"][1])
     if not (0 < c_lo <= c_hi):
         raise ValueError("Invalid global M_n enclosure")
@@ -725,7 +837,9 @@ def verify_syracuse_wedge_rational(cert: dict) -> dict:
         raise ValueError(f"M_1^2 mismatch: {norm_sq}")
 
     if "q3_exhaustive_enclosures" in cert:
-        req_lvls = [int(k) for k in cert["q3_exhaustive_enclosures"]]
+        req_lvls = [_as_bounded_int(k, "q3_lvl") for k in cert["q3_exhaustive_enclosures"]]
+        if any(not (1 <= lv <= MAX_SYRACUSE_EXHAUSTIVE_N) for lv in req_lvls):
+            raise ValueError(f"Exhaustive Base-3 level outside [1, {MAX_SYRACUSE_EXHAUSTIVE_N}] (use global_prefix_certificates for larger n)")
         true_q3 = _certify_q3_exhaustive_small(max(req_lvls))
         for lvl_str, pair in cert["q3_exhaustive_enclosures"].items():
             lvl = int(lvl_str)
@@ -736,7 +850,9 @@ def verify_syracuse_wedge_rational(cert: dict) -> dict:
 
     central_checked = 0
     for cv in cert.get("central_value_enclosures", []):
-        cq, cm, cxi = int(cv["q"]), int(cv["m"]), int(cv["xi"])
+        cq, cm, cxi = _as_bounded_int(cv["q"], "q"), _as_bounded_int(cv["m"], "m"), _as_bounded_int(cv["xi"], "xi")
+        if not (3 <= cq <= MAX_WEDGE_Q and cq % 2 == 1 and 1 <= cm <= MAX_CENTRAL_M):
+            raise ValueError(f"central_value_enclosures (q={cq}, m={cm}) outside DoS bounds")
         if not (1 <= cxi < cq ** cm) or (cxi % cq == 0):
             raise ValueError(f"Invalid central/ray frequency xi={cxi} mod {cq}^{cm}")
         c_lo, c_hi = q_from(cv["enclosure"][0]), q_from(cv["enclosure"][1])
@@ -749,8 +865,10 @@ def verify_syracuse_wedge_rational(cert: dict) -> dict:
 
     crossovers_verified = []
     for item in cert["certified_crossovers"]:
-        q = int(item["q"])
-        n_star = int(item["n_star"])
+        q = _as_bounded_int(item["q"], "q")
+        n_star = _as_bounded_int(item["n_star"], "n_star")
+        if not (3 <= q <= MAX_WEDGE_Q and q % 2 == 1 and 2 <= n_star <= MAX_WEDGE_N_STAR):
+            raise ValueError(f"Crossover (q={q}, n_*={n_star}) outside [3..{MAX_WEDGE_Q} odd, 2..{MAX_WEDGE_N_STAR}]")
         lo1_prev, hi1_prev = q_from(item["prev_seed1"][0]), q_from(item["prev_seed1"][1])
         lot_prev, hit_prev = q_from(item["prev_seed_top"][0]), q_from(item["prev_seed_top"][1])
         lo1_curr, hi1_curr = q_from(item["curr_seed1"][0]), q_from(item["curr_seed1"][1])
@@ -895,7 +1013,11 @@ def verify_blind_crystal_pair(cert: dict, topology_tally: Counter = None) -> dic
     local_tally = topology_tally if topology_tally is not None else Counter()
     for pair in cert["pairs"]:
         blind_d2 = q_from(pair["blind_cutoff_d2"])
-        wl_rounds = int(pair.get("wl_rounds", 3))
+        wl_rounds = _as_bounded_int(pair.get("wl_rounds", 3), "wl_rounds")
+        if not (Fraction(0, 1) < blind_d2 <= Fraction(500, 1) and 0 <= wl_rounds <= MAX_WL_ROUNDS):
+            raise ValueError("blind_crystal_pair cutoff or wl_rounds outside DoS bounds")
+        if len(pair["crystal_a"]["sites"]) > MAX_CRYSTAL_SITES or len(pair["crystal_b"]["sites"]) > MAX_CRYSTAL_SITES:
+            raise ValueError("Crystal site count exceeds DoS cap")
         rad_a, wl_a, Ga, pts_a = _crystal_radial_and_wl(pair["crystal_a"], blind_d2, wl_rounds, cell_span=3)
         rad_b, wl_b, Gb, pts_b = _crystal_radial_and_wl(pair["crystal_b"], blind_d2, wl_rounds, cell_span=3)
         if rad_a != rad_b:
@@ -1120,12 +1242,12 @@ def verify_so3_ewald_carry_pair(cert: dict) -> dict:
     grid_scale_A = q_from(cert["grid_scale_angstrom"])
     blind_r2 = int(cert["blind_r2"])
     break_r2 = int(cert["break_r2"])
-    if not (0 < blind_r2 < break_r2):
-        raise ValueError("Require 0 < blind_r2 < break_r2")
+    if not (0 < blind_r2 < break_r2 <= MAX_SO3_BREAK_R2) or any(not (1 <= b <= 128) for b in box):
+        raise ValueError("so3_ewald_carry_pair box or break_r2 outside DoS bounds")
 
     atoms_a = cert["crystal_a"]["atoms"]
     atoms_b = cert["crystal_b"]["atoms"]
-    if len(atoms_a) != len(atoms_b):
+    if len(atoms_a) > MAX_SO3_ATOMS or len(atoms_a) != len(atoms_b):
         raise ValueError("Atom count mismatch between Crystal A and Crystal B")
 
     sp_list = sorted({row[0] for row in atoms_a} | {row[0] for row in atoms_b})
@@ -1201,6 +1323,9 @@ DISPATCH = {
 
 
 def verify_file(path: Path, topology_tally: Counter = None) -> dict:
+    st = path.stat()
+    if st.st_size > MAX_CERT_BYTES:
+        raise ValueError(f"Certificate `{path.name}` size {st.st_size} exceeds {MAX_CERT_BYTES}-byte DoS cap")
     raw_bytes = path.read_bytes()
     cert = json.loads(raw_bytes.decode("utf-8"))
     kind = cert.get("kind")

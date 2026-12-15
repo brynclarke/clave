@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Executable External Harbor Checks (`padlocks-await-harbor`)."""
+"""External Literature Ground-Truth Checks (Syracuse, IZA Zeolites, PESPlib, Farey Plateaus)."""
 
 from collections import deque
 import cmath

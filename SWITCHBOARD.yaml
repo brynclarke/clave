@@ -1,32 +1,36 @@
 schema: clave-switchboard-v2
 tracks:
-  cold_contributor:
+  new_contributor:
+    entry: GOOD_FIRST_CERTS.md
+    sequence:
+      - README.md
+      - GOOD_FIRST_CERTS.md
+      - docs/WHITE_DOZEN_GALLERY.md
+      - certs/SCHEMA.md
+      - examples/mint_carry_crossover.py
+      - examples/mint_pesp_cycle_dual.py
+      - examples/mint_blind_crystal_pair.py
+      - referee/verify_white.py
+      - tests/test_verify_white.py
+  cold_calibration:
     entry: crucible/crucible.py
     sequence:
       - README.md
+      - docs/CAR02_GAMMA_X_TZ.md
       - crucible/crucible.py
-      - crucible/canons_quartet.py
       - lanes/wheel.py
       - lanes/dial.py
       - lanes/field.py
       - lanes/mirror.py
+      - lanes/seams.py
       - scars/run_scars.py
     forbid_until_witness:
       - crucible/vaults/vault_blobs.json
   external_practitioner:
-    entry: exports/dds_spur_probe.py
+    entry: exports/pesp_timetable_eval.py
     sequence:
       - exports/README.md
-      - exports/dds_spur_probe.py
       - exports/pesp_timetable_eval.py
+      - exports/dds_spur_probe.py
       - exports/crystal_horizon_probe.py
       - exports/operators_onefile.py
-  third_party_referee:
-    entry: ci/sengu_clean_lot.sh
-    sequence:
-      - ci/sengu_clean_lot.sh
-      - referee/clave_referee.py
-      - referee/compare_runs.py
-      - referee/spot_audit.py
-      - scars/eleusis_prober.py
-      - scars/prescribed_burn.py

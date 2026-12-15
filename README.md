@@ -1,53 +1,63 @@
-# `clave` — Twelve-Day Jump to *The White Keystone* (`Γx = Tz`)
+# `clave` — Zero-Float Proof Certificates for Global Cycle Carries (`Γx = Tz`)
 
-Twelve lunar months (`354` days) fall short of the solar year by `11–12` intercalary days; twelve pure musical fifths (`(3/2)^12`) overshoot seven octaves (`2^7`) by `531,441 / 524,288`. Whenever local steps wrap around a closed cycle, an irreducible integer carry refuses to vanish:
+**Two genuinely different 3D crystals. Identical under every local distance and message-passing measurement out to `7.28 Å`. How far do you have to look before reality gives itself away?**
 
-`Γx = Tz`
+**One railway transfer loop. Continuous linear programming says minimum passenger wait is `0` minutes; integer `60`-minute periodicity jumps the unavoidable wait to `45`. Since 2012, the official [PESPlib railway & bus leaderboard](https://timpasslib.aalto.fi/pesplib.html) has carried a four-word disclaimer: *"Lower bounds are not verified."***
 
-`clave` is an open, zero-dependency mathematical hackathon running from **December 14 to December 25, 2026**—modeled on Evel Knievel's first 12-car jump at Kellogg, Idaho (1 June 1966)—testing how far four manifestations of that single modular-carry equation can be pushed using **zero-float proof certificates** (`int` and `fractions.Fraction` only; IEEE-754 `float` is AST-banned inside `referee/verify_white.py`).
+Both phenomena are governed by one cohomological equation—local edge differences `x` around closed cycles `Γ` must sum to an integer multiple `z` of a period or lattice `T`:
 
-## One Operator Across Four Lanes
+`Γx = Tz`, with `z ∈ ℤ^m`.
 
-| Lane | Module | Cycle Matrix `Γx = Tz` | External Literature Baseline (`harbors/`) |
-| :--- | :--- | :--- | :--- |
-| **Wheel** | `lanes/wheel.py` | Contracted circle rotation & Farey winding cocycle `z ∈ ℤ` | Exact `1/q` devil's staircase locking plateaus (`1/3 → [4/7, 9/14]`) |
-| **Mirror** | `lanes/mirror.py` | `2`-adic / `q`-adic skew carry walk (`2 x_{t+1} = q x_t + b`) | Tao (2022), Toguchi (May 2026, `n <= 21`), Petojević & Tamura (Nov 2026, `n <= 150`) |
-| **Dial** | `lanes/dial.py` | Periodic crystal quotient graph `(V, E, ℤ^3)` cycle voltages | IZA Sodalite (`SOD`: `4, 10, 20, 34`) & Cristobalite (`4, 12, 24, 42`) shells |
-| **Field** | `lanes/field.py` | Periodic Event Scheduling (`PESP`) arc tensions `mod T` (`T = 60`) | PESPlib (`timpasslib.aalto.fi/pesplib.html`, all `22` official instances pinned) |
+![Local Blindness vs. Global Integer Cycle Carry](docs/blind_horizon_gamma_x_tz.svg)
 
-## Live 12-Car Scoreboard (`Dec 14` → `Dec 25, 2026` · `#FFFFFF`)
+`clave` is an open, zero-dependency Python 3.9+ mathematical sprint (**December 14–25, 2026**, `MIT` license). Every scientific claim is checked deterministically in seconds as a **pure JSON proof certificate** (`certs/**/*.cert.json`) by `referee/verify_white.py` (**`0` floating-point literals in its AST**, **`0` external packages**, **`0` arbitrary code execution**).
 
-`[⬜ Car 1] [▪ Car 2] [▪ Car 3] [▪ Car 4] [▪ Car 5] [▪ Car 6]` **`||`** `[▫ Car 7] [▫ Car 8] [▫ Car 9] [▫ Car 10] [▫ Car 11] [◇ Car 12 · WHITE]`
+## Mint Your First Proof Certificate in 5 Minutes
 
-- **Cars 1–6 (`Dec 14–19`, Pre-Registered Ramp):** Six daily baseline and theorem releases SHA-256-locked on Day 1 in `SEALED_6DAY_RAMP.json`.
-- **Cars 7–12 (`Dec 20–25`, Airborne Open Flight):** Community zero-float proof sprint toward **`keystone.white`**, featuring a **24-hour Live Beacon Autonomous Solver Flash** on December 24 (`Car 11`) where the `00:00Z` NIST/Bitcoin beacon draws an unseen `T = 60` PESP slice and composite carry-wedge modulus `q_beacon` for `< 24h` autonomous `.cert.json` generation.
-- **Qualifying Paddock Open Tonight (`certs/community/`):** Pull requests adding valid `*.cert.json` proofs to `certs/community/` (see `certs/SCHEMA.md` and `CONTRIBUTING.md`) are open immediately and verified automatically in CI.
-
-## What Is Seeded Today vs. What Is Open for Day 12 (`keystone.white`)
-
-1. **PESPlib Verified Lower Bounds (`Γx = 60z`):**
-   - *Seeded today (`car01_pesp_farkas_seed.cert.json`):* 3-event modulo-`60` Odijk cycle cut + `1/15` Farkas dual closing `45 == 45`, complete zero-float **Chvátal-Gomory / Nemhauser–Wolsey MIR cut DAG** verification + official 22-instance topology pinning in `referee/verify_white.py`, and semicolon-CSV verification in `exports/pesp_timetable_eval.py`.
-   - *Day-12 target:* Standalone zero-float Farkas/MIR/CG lower-bound certificates across all **16 open PESPlib railway instances (`R1L1–R4L4`)**—whose official table states *"Lower bounds are not verified"*—plus at least one improved bound or timetable submission.
-2. **Base-`3` & Base-`q` Syracuse Global Fourier Spectrum (`ℤ/q^nℤ`):**
-   - *Seeded today (`car03_syracuse_wedge_seed.cert.json`):* Exact `ℚ(ζ_3)` norm `M_1^2 = 1/3`, live 128-bit Machin-`π` recomputation of exhaustive `q = 3` (`n = 1..5`), a declarative Negative-Binomial prefix-tree global certificate covering all `13,122` primitive modes at `n = 9`, central-value/cycle-line enclosures (`m = 15, 51`), and Catalan/Fermat carry-wedge crossovers (`q = 9 → n_* = 63`, `257 → 521`, `513 → 329`).
-   - *Day-12 target:* Standalone zero-float `.cert.json` certificates crossing **1 full mole (`n >= 51`, `1.43 × 10^24 > N_A`)** at Car 7 and **surpassing Petojević & Tamura's November 2026 `n = 150` computer-assisted table (`n >= 160`, `> 10^75` states)** plus multi-base `M_n(2, q)` at Car 10.
-3. **The White Dozen — Multi-Topology Blind Periodic Crystals (`Γx = z ∈ ℤ^3`):**
-   - *Seeded today (`car05_blind_crystal_seed.cert.json`):* Exact rational Gram-matrix pairs for `Ice Ih` vs `Ice Ic` and `4H` vs `8H_2` tetrahedral polytypes (`7.28 Å` in water ice).
-   - *Day-12 target:* `12` real periodic crystal isomer pairs meeting strict anti-cheese criteria: physical bond scale `d_NN ∈ [1.30 Å, 3.20 Å]`, cutoff `R_c >= 6.0 Å`, dimensionless horizon **`R_c / d_NN >= 2.2`**, and **at most 3 pairs per parent framework topology** (`>= 4` distinct 3D crystal families).
-
-## 60-Second Cold Verification (Python 3.9+ Stdlib & Optional C99 Only · `0` `pip` Packages)
+Open **[`GOOD_FIRST_CERTS.md`](GOOD_FIRST_CERTS.md)** for **15 unclaimed targets** across three difficulty rungs and three pure-stdlib certificate generators in `examples/`:
 
 ```sh
-python3 -I -B clave.py              # 12-Car scoreboard & runtime/manifest preflight
-python3 -I -B clave.py white        # AST-float-banned rational referee on certs/*.cert.json
-python3 -I -B clave.py check        # Full 11-stage clean-lot /tmp rebuild & 12 adversarial probes
+python3 -I -B clave.py                                 # Scoreboard & 58-file SHA-256 preflight
+python3 -I -B clave.py white                           # Verify all 3 seed + 4 community .cert.json proofs
+python3 -I -B -m unittest discover -s tests -v         # Run 22 unit & PR-security tests on verify_white.py
+python3 -I -B examples/mint_blind_crystal_pair.py --grid-mod 5 --scale "3/2" --out certs/community/m5_pair.cert.json
 ```
 
-## Repository Map
+## Live Track 1 — [The White Dozen (`2 / 12` Slots Filled)](docs/WHITE_DOZEN_GALLERY.md)
 
-- `certs/` — Seed `.cert.json` proofs, `SCHEMA.md`, `HIDDEN_BONUS_VAULT.json`, and open `certs/community/` paddock.
-- `referee/` — `verify_white.py` (`0` floats in AST), 7-gate architecture checker `clave_referee.py`, and drift/claim auditors.
-- `lanes/` — Compact (`<= 150`-line) reference implementations of `wheel.py`, `dial.py`, `field.py`, `mirror.py`, and `seams.py`.
-- `harbors/` — Literature ground-truth checks against Tao/Toguchi/Petojević–Tamura, IZA zeolite tables, PESPlib, and Farey plateaus.
-- `exports/` — Zero-jargon standalone stdlib utilities (`pesp_timetable_eval.py`, `dds_spur_probe.py`, `crystal_horizon_probe.py`, `operators_onefile.py`).
-- `crucible/` & `scars/` — Hash-chained interval calibration CLI (`crucible.py ask|probe|bet|settle`) and negative-result regression guards.
+Can local cutoff descriptors and message-passing GNNs (`SchNet`, `SOAP-2`, `k`-round 1-WL MPNNs) distinguish real periodic crystals? Qualifying pairs (`d_NN ∈ [1.30, 3.20] Å`, `R_c ≥ 6.00 Å`, `R_c / d_NN ≥ 2.20`, `≤ 3` pairs per `topology_family` across `≥ 4` framework families; full 12-slot board in **[`docs/WHITE_DOZEN_GALLERY.md`](docs/WHITE_DOZEN_GALLERY.md)**):
+
+| Slot | Crystal Isomer Pair | Framework Family (`≤ 3`) | `d_NN` | Blind `R_c` | `R_c / d_NN` | Models Blinded Inside `R_c` | Proof Certificate |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **01 / 12** | `4H (ABCB)` vs `8H₂ (ABACBCAB)` | `hex_tetrahedral_polytype` (`1/3`) | `3.15 Å` | **`7.28 Å`** | **`2.31×`** | Exact 2-Body RDF / SOAP-2 | `certs/car05_blind_crystal_seed.cert.json` |
+| **02 / 12** | `P4₁` Chiral Screw vs Staircase Glide | `tetragonal_screw_framework` (`1/3`) | `2.60 Å` | **`6.36 Å`** | **`2.45×`** | RDF **+ `∞`-round 1-WL GNN** | `certs/community/tetragonal_m4_screw_vs_glide.cert.json` |
+| **03–11** | *OPEN — Zeolites (`SOD`/`LTA`), Spinels, `12H` SiC, Quartz nets* | *Requires `≥ 2` new families* | *`1.3–3.2 Å`* | *`≥ 6.00 Å`* | *Beat `2.45×`* | *RDF / 1-WL / `SO(3)` balls* | *Claim via PR ([`GOOD_FIRST_CERTS.md`](GOOD_FIRST_CERTS.md))* |
+| **12 / Vault** | *Open Race vs Pre-Committed Day-12 `SO(3)` + Ewald Witness* | *SHA-256 locked (`slot_15`)* | *`1.3–3.2 Å`* | *`>> 7.28 Å`* | *Frontier* | *24-rot `SO(3)` congruence* | `certs/HIDDEN_BONUS_VAULT.json` |
+
+## Live Track 2 — Official PESPlib Zero-Float Duals (`Γx = 60z`)
+
+`referee/verify_white.py` pins the exact canonical graph SHA-256 of all **22 official [PESPlib](https://timpasslib.aalto.fi/pesplib.html) benchmarks** (after auditing Aalto's `set-01/02/03.tar.gz` archives and correcting 20 `#`-comment line-count offsets on `pesplib.html`) and verifies complete Odijk + Nemhauser–Wolsey Mixed-Integer Rounding / Chvátal-Gomory cut DAGs without floats:
+
+| Benchmark | Network Type | Events & True Arcs | Zero-Float Certified Dual LB (`clave`) | 2026 Unverified MIP LB | 2026 Best Primal Timetable | Status / Certificate |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`BL1`** | Bus (`Set-02`) | `2,688` / `7,985` | **`1,665,297`** (`233141661/140`) | `3,668,148` *(unverified)* | `6,134,104` (Ramos, Aug 2026) | **VERIFIED** (`certs/community/pesplib_bl1_mir_dual.cert.json`) |
+| **`R1L1`** | Rail (`Set-01`) | `3,664` / `6,385` | **`6,087,821`** (`15341311001/2520`) | `20,230,655` *(unverified)* | `29,824,049` (Ramos, Aug 2026) | **VERIFIED** (`certs/community/pesplib_r1l1_mir_dual.cert.json`) |
+| **`BL2–BL4`** | Bus (`Set-02`) | `2,606–3,816` / `7,485–13,499` | *Unclaimed (`0` verified)* | `3,131,491–3,943,811` | `5,775,151–6,337,431` | *OPEN ([`GOOD_FIRST_CERTS.md`](GOOD_FIRST_CERTS.md))* |
+| **`R1L2–R4L4`** | Rail (`Set-01`) | `3,668–8,384` / `6,543–17,754` | *Unclaimed (`15` rail open)* | `16,479,500–27,243,900` | `25,877,852–46,345,944` | *OPEN (`Car 10` & `Car 14` targets)* |
+
+## Four Manifestations of `Γx = Tz` Across the Repository
+
+| Lane | Reference Module | Cycle Equation `Γx = Tz` | External Literature Baseline (`harbors/`) |
+| :--- | :--- | :--- | :--- |
+| **Dial** | `lanes/dial.py` | Periodic crystal quotient graph `(V, E, ℤ^3)` cycle voltages | [IZA Zeolite Atlas (`SOD`, `CRS`)](https://www.iza-structure.org/databases/) & [Pozdnyakov et al. (`arXiv:2001.11696`)](https://arxiv.org/abs/2001.11696) |
+| **Field** | `lanes/field.py` | Periodic Event Scheduling (`PESP`) arc tensions `mod 60` | [PESPlib (`timpasslib.aalto.fi`)](https://timpasslib.aalto.fi/pesplib.html) (`BL1.txt` & `R1L1.txt` shipped in `harbors/pesplib/`) |
+| **Mirror** | `lanes/mirror.py` | `2`-adic / `q`-adic skew carry walk (`2 x_{t+1} = q x_t + b`) | [Tao (2022)](https://arxiv.org/abs/1909.03562), [Toguchi (May 2026, `n <= 21`)](https://github.com/toguchitaku/syrac-extremal-fourier), [Petojević & Tamura (Nov 2026, `n <= 150`)](https://doi.org/10.13140/RG.2.2.19424.03841) |
+| **Wheel** | `lanes/wheel.py` | Contracted circle rotation & Farey winding cocycle `z ∈ ℤ` | Closed-form `1/q` locking plateaus (`1/3 → [4/7, 9/14]`) & [`docs/CAR02_GAMMA_X_TZ.md`](docs/CAR02_GAMMA_X_TZ.md) |
+
+## Live 12-Day Schedule (`Dec 14` → `Dec 25, 2026`)
+
+`[✓ Car 1] [⬜ Car 2] [▪ Car 3] [▪ Car 4] [▪ Car 5] [▪ Car 6]` **`||`** `[▫ Car 7] [▫ Car 8] [▫ Car 9] [▫ Car 10] [▫ Car 11] [◇ Car 12 · WHITE]`
+
+- **Days 1–6 (`Cars 1–6`, Dec 14–19):** Pre-registered daily releases SHA-256-locked on Day 1 in `SEALED_6DAY_RAMP.json` (`Car 2` cross-lane equivalence proof live today in [`docs/CAR02_GAMMA_X_TZ.md`](docs/CAR02_GAMMA_X_TZ.md)).
+- **Days 7–12 (`Cars 7–12`, Dec 20–25):** Open declarative proof sprint toward **`keystone.white`** (`16/16` PESPlib rail duals, Base-`3` Syracuse `n ≥ 51` mole crossing & `n ≥ 160`, `12/12` White Dozen crystals, and a Dec 24 public randomness-beacon solver test).
+- **Automated Zero-Code-Execution CI:** Pull requests adding `certs/community/*.cert.json` files run through `tests/test_verify_white.py` and `ci/sengu_clean_lot.sh` across Python 3.9, 3.11, and 3.12 under a 5-minute timeout.

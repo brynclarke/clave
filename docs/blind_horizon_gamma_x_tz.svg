@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 412" width="1080" height="412" role="img" aria-label="Local Blindness Horizon vs Global Integer Cycle Carry Gamma x = T z">
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1.5; }
+      .panel { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; }
+      .hdr { font-family: 'DejaVu Sans', 'Inter', -apple-system, sans-serif; font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .sub { font-family: 'DejaVu Sans', 'Inter', -apple-system, sans-serif; font-size: 11px; fill: #475569; }
+      .lbl { font-family: 'DejaVu Sans', 'Inter', -apple-system, sans-serif; font-size: 11px; font-weight: 700; fill: #1e293b; }
+      .mono { font-family: 'DejaVu Sans Mono', 'Consolas', monospace; font-size: 10.2px; font-weight: 700; fill: #0f172a; }
+      .tag-ok { fill: #ecfdf5; stroke: #10b981; stroke-width: 1.3; }
+      .tag-warn { fill: #fef2f2; stroke: #ef4444; stroke-width: 1.3; }
+      .tag-blue { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1.3; }
+      .txt-ok { font-family: 'DejaVu Sans', sans-serif; font-size: 10px; font-weight: 700; fill: #065f46; }
+      .txt-warn { font-family: 'DejaVu Sans', sans-serif; font-size: 10.5px; font-weight: 700; fill: #991b1b; }
+      .txt-blue { font-family: 'DejaVu Sans', sans-serif; font-size: 10.5px; font-weight: 700; fill: #1e40af; }
+    </style>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#1e3a8a"/>
+    </marker>
+  </defs>
+
+  <rect x="4" y="4" width="1072" height="404" rx="10" class="bg"/>
+
+  <!-- Top Banner -->
+  <text x="24" y="31" class="hdr" style="font-size:15.5px;">Local Blindness vs. Global Integer Cycle Carry:  &#915;x = Tz  (z &#8712; &#8484;)</text>
+  <rect x="854" y="13" width="202" height="24" rx="12" class="tag-blue"/>
+  <text x="955" y="29" text-anchor="middle" class="txt-blue">0 AST Floats &#183; Exact Rational</text>
+
+  <!-- PANEL A: THE WHITE DOZEN (7.28 A BLINDNESS HORIZON) -->
+  <rect x="18" y="46" width="514" height="348" rx="8" class="panel"/>
+  <text x="34" y="70" class="hdr">A. The White Dozen &#8212; How Far Until Two Crystals Split?</text>
+  <text x="34" y="88" class="sub">Identical radial &amp; 1-WL GNN trees inside R_c; global &#8484;&#179; carry splits beyond R_c.</text>
+
+  <!-- Crystal A circle (cx=144, r_in=76, r_out=88 -> right edge = 232) -->
+  <circle cx="144" cy="198" r="76" fill="#f0fdf4" stroke="#10b981" stroke-width="1.8" stroke-dasharray="5,4"/>
+  <circle cx="144" cy="198" r="88" fill="none" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="3,3"/>
+  <line x1="144" y1="198" x2="144" y2="156" stroke="#334155" stroke-width="2"/>
+  <line x1="144" y1="198" x2="110" y2="219" stroke="#334155" stroke-width="2"/>
+  <line x1="144" y1="198" x2="178" y2="219" stroke="#334155" stroke-width="2"/>
+  <line x1="144" y1="156" x2="170" y2="137" stroke="#64748b" stroke-width="1.6"/>
+  <line x1="170" y1="137" x2="144" y2="111" stroke="#ef4444" stroke-width="2"/>
+  <circle cx="144" cy="198" r="6.8" fill="#0f172a"/>
+  <circle cx="144" cy="156" r="5.2" fill="#059669"/>
+  <circle cx="110" cy="219" r="5.2" fill="#059669"/>
+  <circle cx="178" cy="219" r="5.2" fill="#059669"/>
+  <circle cx="170" cy="137" r="4.8" fill="#10b981"/>
+  <circle cx="144" cy="111" r="5.4" fill="#dc2626"/>
+  <text x="144" y="308" text-anchor="middle" class="lbl">Isomer A (4H / P4&#8321; Screw)</text>
+
+  <!-- Clear non-overlapping badge at x=242..308 (gap is 232..318 = 86px!) -->
+  <rect x="243" y="180" width="64" height="36" rx="6" class="tag-ok"/>
+  <text x="275" y="195" text-anchor="middle" class="txt-ok">BLIND</text>
+  <text x="275" y="209" text-anchor="middle" class="txt-ok">&#8804; 7.28 &#197;</text>
+
+  <!-- Crystal B circle (cx=406, r_out=88 -> left edge = 318) -->
+  <circle cx="406" cy="198" r="76" fill="#f0fdf4" stroke="#10b981" stroke-width="1.8" stroke-dasharray="5,4"/>
+  <circle cx="406" cy="198" r="88" fill="none" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="3,3"/>
+  <line x1="406" y1="198" x2="406" y2="156" stroke="#334155" stroke-width="2"/>
+  <line x1="406" y1="198" x2="372" y2="219" stroke="#334155" stroke-width="2"/>
+  <line x1="406" y1="198" x2="440" y2="219" stroke="#334155" stroke-width="2"/>
+  <line x1="406" y1="156" x2="432" y2="137" stroke="#64748b" stroke-width="1.6"/>
+  <line x1="432" y1="137" x2="462" y2="122" stroke="#ef4444" stroke-width="2"/>
+  <circle cx="406" cy="198" r="6.8" fill="#0f172a"/>
+  <circle cx="406" cy="156" r="5.2" fill="#059669"/>
+  <circle cx="372" cy="219" r="5.2" fill="#059669"/>
+  <circle cx="440" cy="219" r="5.2" fill="#059669"/>
+  <circle cx="432" cy="137" r="4.8" fill="#10b981"/>
+  <circle cx="462" cy="122" r="5.4" fill="#dc2626"/>
+  <text x="406" y="308" text-anchor="middle" class="lbl">Isomer B (8H&#8322; / Glide)</text>
+
+  <!-- Horizon Legend Strip -->
+  <rect x="34" y="326" width="482" height="52" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="46" y="346" class="mono" style="fill:#065f46;">Inside R_c: R_c/d_NN &#8805; 2.20 (live max 2.45&#215;, 4-round 1-WL blind)</text>
+  <text x="46" y="365" class="mono" style="fill:#991b1b;">Beyond R_c: Cycle carry splits &#183; Live Gallery: 2/12 slots filled</text>
+
+  <!-- PANEL B: PESPLIB PERIODIC TIMETABLING DUALITY TEAR -->
+  <rect x="548" y="46" width="514" height="348" rx="8" class="panel"/>
+  <text x="564" y="70" class="hdr">B. PESPlib Periodic Timetabling &#8212; &#915;x = 60z (T = 60 min)</text>
+  <text x="564" y="88" class="sub">First zero-float machine-verified lower bounds on 2012 Aalto benchmarks.</text>
+
+  <!-- 3-Node Cycle Triangle -->
+  <circle cx="648" cy="130" r="16" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+  <text x="648" y="134" text-anchor="middle" class="mono">e&#8321;</text>
+  <circle cx="593" cy="212" r="16" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+  <text x="593" y="216" text-anchor="middle" class="mono">e&#8323;</text>
+  <circle cx="703" cy="212" r="16" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+  <text x="703" y="216" text-anchor="middle" class="mono">e&#8322;</text>
+
+  <line x1="659" y1="143" x2="692" y2="196" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="685" y1="212" x2="613" y2="212" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="604" y1="198" x2="636" y2="146" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#arr)"/>
+  <text x="690" y="167" class="sub">[25,45]</text>
+  <text x="648" y="229" text-anchor="middle" class="sub">[25,45]</text>
+  <text x="600" y="167" text-anchor="end" class="sub">[25,45]</text>
+
+  <!-- LP vs Integer Callout -->
+  <rect x="752" y="114" width="292" height="52" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="766" y="133" class="sub">LP Relaxation (z = 5/4 &#8713; &#8484;):</text>
+  <text x="766" y="152" class="mono" style="fill:#64748b;">Apparent Wait = 0 min</text>
+
+  <rect x="752" y="176" width="292" height="56" rx="6" class="tag-warn"/>
+  <text x="766" y="195" class="txt-warn">Integer Carry (z = 2 &#8712; &#8484;, &#8721;x = 120):</text>
+  <text x="766" y="216" class="mono" style="fill:#991b1b;">Certified Wait = 45 min (MIR/Odijk)</text>
+
+  <!-- Live Official PESPlib Dual Bars -->
+  <rect x="564" y="250" width="482" height="128" rx="6" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="578" y="270" class="lbl">Official PESPlib Zero-Float Duals Live in Repo (vs. 2026 Unverified LB):</text>
+
+  <!-- BL1 Bar -->
+  <text x="578" y="294" class="mono">BL1  (Bus, 7,985 arcs):  1,665,297 certified /  3,668,148 ref LB</text>
+  <rect x="578" y="302" width="452" height="13" rx="4" fill="#e2e8f0"/>
+  <rect x="578" y="302" width="205" height="13" rx="4" fill="#2563eb"/>
+
+  <!-- R1L1 Bar -->
+  <text x="578" y="338" class="mono">R1L1 (Rail, 6,385 arcs): 6,087,821 certified / 20,230,655 ref LB</text>
+  <rect x="578" y="346" width="452" height="13" rx="4" fill="#e2e8f0"/>
+  <rect x="578" y="346" width="136" height="13" rx="4" fill="#059669"/>
+</svg>

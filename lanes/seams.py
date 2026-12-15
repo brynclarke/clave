@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dymaxion Wormhole Seam Contracts & Cubic Softness Unification (`seams-spare-poles`).
+"""Cross-Lane Modulo-T Cycle-Carry (`Gamma * x = T * z`) Equivalences & Softness Slope.
 
 Verifies:
   1. Distortion-free fixed-winding 1-cycle AllReduce <-> max-plus cycle mean (`c* = 12.0`).

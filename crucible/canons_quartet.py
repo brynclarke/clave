@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Four-Voice Generator Canon Quartet (`clef-unfolds-quartet`).
+"""Deterministic 4-Lane Invariant Re-Derivation Without Stored Lookup Tables.
 
 Unfolds all four mathematical voices (Wheel, Dial, Field, Mirror) from compact rules
 with zero stored .tsv tables, verifying the joint 4-voice SHA-256 witness clef.

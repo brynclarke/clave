@@ -1,5 +1,5 @@
 #!/bin/sh
-# Clean-lot bare-metal rebuild & immutability check (peg-outlives-mortar)
+# 11-stage clean-lot bare-metal rebuild & SHA-256 immutability verification
 set -eu
 
 SRC_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
@@ -52,6 +52,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B exports/operators_onefile.py --selftest
 echo "[9/11] Running AST-float-banned rational certificate referee (verify_white.py)..."
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B referee/verify_white.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B referee/verify_white.py --selftest-so3
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B -m unittest discover -s tests
 
 echo "[10/11] Running 18-probe adversarial security & anti-forgery regression suite..."
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B ci/verify_peer_probes.py

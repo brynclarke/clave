@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Janus/Epimetheus Co-Orbital Swap on Copy-on-Write Claims Registry (`skaters-swap-grooves`)."""
+"""Copy-on-Write Claim Domain Updater & Refuted-Scope Archiver."""
 
 import copy
 import hashlib

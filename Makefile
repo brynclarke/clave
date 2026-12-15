@@ -1,7 +1,15 @@
-.PHONY: sengu amalgamate harbors lanes crucible scars burn referee exports
+.PHONY: test check white sengu amalgamate harbors lanes crucible scars burn referee exports
 
-sengu:
+test:
+	python3 -I -B -m unittest discover -s tests -v
+
+white:
+	python3 -I -B referee/verify_white.py
+
+check:
 	sh ci/sengu_clean_lot.sh
+
+sengu: check
 
 amalgamate:
 	python3 -I -B ci/build_amalgamation.py --verify-tmp
@@ -38,9 +46,3 @@ exports:
 	python3 -I -B exports/pesp_timetable_eval.py --selftest
 	python3 -I -B exports/crystal_horizon_probe.py --selftest
 	python3 -I -B exports/operators_onefile.py --selftest
-
-verify-white:
-	PYTHONDONTWRITEBYTECODE=1 python3 -I -B referee/verify_white.py
-
-verify-probes:
-	PYTHONDONTWRITEBYTECODE=1 python3 -I -B ci/verify_peer_probes.py
