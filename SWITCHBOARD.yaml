@@ -1,0 +1,32 @@
+schema: clave-switchboard-v2
+tracks:
+  cold_contributor:
+    entry: crucible/crucible.py
+    sequence:
+      - README.md
+      - crucible/crucible.py
+      - crucible/canons_quartet.py
+      - lanes/wheel.py
+      - lanes/dial.py
+      - lanes/field.py
+      - lanes/mirror.py
+      - scars/run_scars.py
+    forbid_until_witness:
+      - crucible/vaults/vault_blobs.json
+  external_practitioner:
+    entry: exports/dds_spur_probe.py
+    sequence:
+      - exports/README.md
+      - exports/dds_spur_probe.py
+      - exports/pesp_timetable_eval.py
+      - exports/crystal_horizon_probe.py
+      - exports/operators_onefile.py
+  third_party_referee:
+    entry: ci/sengu_clean_lot.sh
+    sequence:
+      - ci/sengu_clean_lot.sh
+      - referee/clave_referee.py
+      - referee/compare_runs.py
+      - referee/spot_audit.py
+      - scars/eleusis_prober.py
+      - scars/prescribed_burn.py

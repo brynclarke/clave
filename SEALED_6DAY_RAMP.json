@@ -1,0 +1,132 @@
+{
+  "airborne_community_cars_7_to_12": [
+    {
+      "car": 7,
+      "date": "2026-12-20",
+      "handles": [
+        "octavo-spurns-lectern",
+        "blindfold-hugs-apricot"
+      ],
+      "target": "Global zero-float Syracuse q=3 Fourier `.cert.json` past 1 full mole: n >= 51 (1.43e24 > N_A states) + central-value phi_m(1) enclosures"
+    },
+    {
+      "car": 8,
+      "date": "2026-12-21",
+      "handles": [
+        "thimble-catches-forger",
+        "watchcase-rotates-hairspring"
+      ],
+      "target": "Winter Solstice: First zero-float Farkas / MIR / Chvatal-Gomory dual certificates on official PESPlib BL1-BL4 & R1L1-R1L4"
+    },
+    {
+      "car": 9,
+      "date": "2026-12-22",
+      "handles": [
+        "joker-baits-croupier",
+        "skaters-swap-grooves"
+      ],
+      "target": "Reach 8 of 12 Multi-Topology Real Periodic Blind Crystal Pairs (R_c >= 6.0 A, R_c / d_NN >= 2.2, max 3 per parent topology)"
+    },
+    {
+      "car": 10,
+      "date": "2026-12-23",
+      "handles": [
+        "seams-spare-poles",
+        "shield-unhit-fuselage"
+      ],
+      "target": "16/16 PESPlib railway dual bounds verified + zero-float Syracuse `.cert.json` surpassing Nov 2026 n=150 frontier (n >= 160) & multi-base M_n(2,q)"
+    },
+    {
+      "car": 11,
+      "date": "2026-12-24",
+      "handles": [
+        "brushfire-thaws-resin",
+        "bailiff-unseals-blemish"
+      ],
+      "target": "Yule Eve 24h Live Beacon Solver Flash: 2026-12-24T00:00Z NIST/BTC beacon draws unseen T=60 PESP slice + composite q_beacon for autonomous <24h `.cert.json` proof generation & Merkle lock"
+    },
+    {
+      "car": 12,
+      "date": "2026-12-25",
+      "handles": [
+        "peg-outlives-mortar",
+        "lantern-vents-dawn"
+      ],
+      "target": "v1.0-white: Mint `keystone.white` (16/16 verified PESPlib duals + live submission, n >= 160 zero-float Syracuse cert, 12 multi-topology Blind Crystals)"
+    }
+  ],
+  "governing_invariant": "Gamma * x = T * z (Non-vanishing modular carry / cohomology around closed cycles)",
+  "programme": "clave \u2014 The 12-Car White Keystone Jump",
+  "referee_kernel": "referee/verify_white.py (AST-float-banned; pure int / Fraction)",
+  "sealed_at_local": "2026-12-14T22:15:00-06:00",
+  "sealed_ramp_cars_1_to_6": [
+    {
+      "car": 1,
+      "date": "2026-12-14",
+      "deliverable": "Hardened Day-1 clave repo + Four External Harbor Numbers + Car-1 PESP Farkas seed cert",
+      "handles": [
+        "anvil-travels-whole",
+        "brine-exposes-ivory"
+      ],
+      "omen": "Janus Threshold & Kellogg 12-Car Lineup",
+      "seed_cert_sha256": "e94742c2e0060048474eaa83f95d376b380ea1649fe8dfcad009ee65df6f7a6b"
+    },
+    {
+      "car": 2,
+      "date": "2026-12-15",
+      "deliverable": "Exact Gamma*x = T*z equivalence across Wheel/Mirror/Dial/Field + cubic softness slope psi'(0) = 3/2",
+      "gate": "python3 -I -B lanes/seams.py --selftest",
+      "handles": [
+        "pilot-touches-rudder",
+        "wafer-spans-keystone"
+      ],
+      "omen": "Pythagorean & Epagomenal Comma (3^12 / 2^19)"
+    },
+    {
+      "car": 3,
+      "date": "2026-12-16",
+      "deliverable": "Base-9 Carry-Wedge crossover certified at n_* = 63 + Q(zeta_3) Syracuse M_1^2 = 1/3 + seed Negative-Binomial prefix-tree global q=3 cert (n=9) & central-value enclosures",
+      "handles": [
+        "downpour-humbles-almanac",
+        "sleeve-forces-ace"
+      ],
+      "omen": "Catalan's Whisper (3^2 - 2^3 = 1)",
+      "seed_cert_sha256": "e6d551a01ebc54a9308d76881297bdae575d9bc85a3a9ba0b55d05d6994c5c87"
+    },
+    {
+      "car": 4,
+      "date": "2026-12-17",
+      "deliverable": "Complete 26-entry direct-limit Carry-Wedge Table 1 + Fermat crossovers (257->521, 513->329, 1025->259, 2049->225, 4097->218) + 3001->1543",
+      "gate": "python3 -I -B referee/verify_white.py certs/car03_syracuse_wedge_seed.cert.json",
+      "handles": [
+        "padlocks-await-harbor",
+        "chalk-squares-detour"
+      ],
+      "omen": "Fermat's Valley & Re-Emergence"
+    },
+    {
+      "car": 5,
+      "date": "2026-12-18",
+      "deliverable": "Exact ice-rule loop expansions (Ih, Ic, sI, sII, sH) + 2 Seed Real Blind Crystal Pairs (out to 7.28 A in ice)",
+      "handles": [
+        "clef-unfolds-quartet",
+        "shutter-spares-bowler"
+      ],
+      "omen": "Pauling's Hexagonal Snowflake",
+      "seed_cert_sha256": "e280923bfd84f29960706ad83f531f73e4c66a74136041083cf0ff9feac0a269"
+    },
+    {
+      "banked_proof_commitment_sha256": "cfe05a29b067d10f37ace8d0036dc454036fb6febc24321039540dbaf356c170",
+      "car": 6,
+      "date": "2026-12-19",
+      "deliverable": "Zero-float Negative-Binomial multi-scale Syracuse q=3 certifier clearing n = 22..39 (2.70e18 states) + open `.cert.json` community arena for Cars 7-12",
+      "gate": "python3 -I -B referee/verify_white.py",
+      "handles": [
+        "crumb-wakes-dough",
+        "stride-past-ledge"
+      ],
+      "omen": "Perfect-Number Takeoff Lip (6 = 1+2+3 = 1*2*3)"
+    }
+  ],
+  "structure": "6 Pre-Registered Ramp Days (Dec 14-19) + 6 Airborne Community Proof Days (Dec 20-25)"
+}

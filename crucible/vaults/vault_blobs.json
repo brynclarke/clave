@@ -1,0 +1,14 @@
+{
+  "blobs": {
+    "mirror_q9_vec8": {
+      "ct_hex": "c1ece805f994470bdd782093932003582dc39b15e68b84df3bee9618345fc538d070f1cb05caa72903f1a940282f1b5fe1364e37350e6c6164ab17d86dcb521f320fb2332e89bfdf6a049c28d4a8b06a4d423c93d01dd68d457a5dffd97883583921a793592dd7443be8df2d07d0aa7fdb12ce773f5b2313fdb18a106865e691e6809f28373656",
+      "mac": "24902134f8dd12ad382000d9654ce0c1e82b07598112a07069f3230818a5a0eb"
+    },
+    "wheel_staircase_vec8": {
+      "ct_hex": "a222d034ed4338b65cafd096563ab815f85c80117230f484db393fab1a8dd4e9a01d43340592d901a7d3a9719085980a54461c6eea02d68f01434a03859ad49588eb213802cf8c5f4645a59fb26f2ed3fd4afb066a20004f945eb12034c37cd594c1f0f8391c1f0095e5200c10caa374378d84697d19647324cb51",
+      "mac": "fba211683f6a5335f382f634df0c1c926e875a144bcd707ca20100fc912c3e7e"
+    }
+  },
+  "note": "Stream-encrypted debriefs keyed strictly by 8-point quantized operator trajectory vectors (>=8 coordinates; 1-scalar keys rejected).",
+  "schema": "clave-vec8-trajectory-vault-v2"
+}

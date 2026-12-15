@@ -1,0 +1,19 @@
+{
+  "note": "Pre-committed 256-bit-salted SHA-256 hashes of three hidden overdrive bonus slots beyond Car 12. Unsealed only if solved or opened at large.",
+  "programme": "clave \u2014 Overdrive Hidden Bonus Vault",
+  "referee_unseal_command": "python3 -I -B referee/verify_white.py --verify-vault certs/HIDDEN_BONUS_VAULT.json <REVEALED_JSON>",
+  "sealed_bonus_slots": {
+    "slot_13": {
+      "commitment_sha256": "39358e47a29869e85f9816669f5c89919bda9f256f23c5879ab51af74f58b94a",
+      "sealed_at_local": "2026-12-14T22:15:00-06:00"
+    },
+    "slot_14": {
+      "commitment_sha256": "2fbbba4a7bf573759c02422b5d27e34692d5babe8862c77f23cfb463d6433745",
+      "sealed_at_local": "2026-12-14T22:15:00-06:00"
+    },
+    "slot_15": {
+      "commitment_sha256": "144771bf8b5d0370d7c43d454fd04cb56151ddb2467c83cbe597c4f07b5abd14",
+      "sealed_at_local": "2026-12-14T21:18:00-06:00"
+    }
+  }
+}
