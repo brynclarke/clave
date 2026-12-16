@@ -5,6 +5,7 @@ Every `.cert.json` file in this directory is verified automatically by `python3 
 | Certificate File | Kind | Certified Mathematical Milestone |
 | :--- | :--- | :--- |
 | `example_fermat_q1025_n259.cert.json` | `syracuse_wedge_rational` | Fermat `q = 1025 = 2^10 + 1` carry-wedge crossover at `n_* = 259` |
+| `syracuse_q3023_n17.cert.json` | `syracuse_wedge_rational` | `9063` overtakes `3021` at level 17. The [separate exact comparison](../../docs/carry_eclipse/README.md#the-3023-retake) checks the opposite direction at 347. |
 | `syracuse_q3_n10_to_n12.cert.json` | `syracuse_wedge_rational` | Exact global Base-3 Syracuse `M_n(2, 3)` prefix-tree covers for `n = 10, 11, 12` (`354,294` modes, `<= 10^-12` width) |
 | `syracuse_q3_n26.cert.json` | `syracuse_wedge_rational` | Deep global Base-3 Syracuse `M_26(2, 3)` prefix-tree cover over `1,694,577,218,886` units (`28,918` nodes, `< 3s` cold verify) |
 | `pesplib_bl1_mir_dual.cert.json` | `pesp_farkas_dual` | Official PESPlib `BL1` Nachtigall + corridor/Rank-2 `p/60` MIR DAG lower bound **`3,302,781`** (`90.04%` of `3,668,148` 2026 ref LB) |

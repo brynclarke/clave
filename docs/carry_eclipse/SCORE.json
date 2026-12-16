@@ -1,0 +1,604 @@
+{
+ "seal_sha256": "0ed7b8a4476b226538a15e76762bdeddc1e22ff6963c6d0567ba51d71236580c",
+ "method": "exact referee arithmetic (re-executed verify_white evaluator) at every level 2..1600; scored by sign of disjoint enclosures",
+ "almanac": {
+  "summary": {
+   "blind_moduli_scored": 35,
+   "crossing_sets_exact": 35,
+   "deep_level_signs_correct": "51800/51800",
+   "worst_rel_residual": 1.7486753457753078e-15
+  },
+  "entries": [
+   {
+    "block": "control_high",
+    "q": 30001,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.4589118955731454e-15,
+    "first_order_law": -138.32079520732808,
+    "resummed_law": []
+   },
+   {
+    "block": "control_high",
+    "q": 30005,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.5679420757885466e-15,
+    "first_order_law": -80.50676735725142,
+    "resummed_law": []
+   },
+   {
+    "block": "control_high",
+    "q": 30007,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.3128878185883686e-15,
+    "first_order_law": 28.437737777500526,
+    "resummed_law": []
+   },
+   {
+    "block": "control_high",
+    "q": 30011,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 8.378928911564639e-16,
+    "first_order_law": -115.35717661544673,
+    "resummed_law": []
+   },
+   {
+    "block": "control_high",
+    "q": 30013,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.1664852348407935e-15,
+    "first_order_law": -243.61360481821862,
+    "resummed_law": []
+   },
+   {
+    "block": "control_high",
+    "q": 30017,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 9.30961277682423e-16,
+    "first_order_law": 5.529041025341642,
+    "resummed_law": []
+   },
+   {
+    "block": "control_high",
+    "q": 30019,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.0196203387674574e-15,
+    "first_order_law": -31.805865419438803,
+    "resummed_law": []
+   },
+   {
+    "block": "control_high",
+    "q": 30023,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 8.507854099980719e-16,
+    "first_order_law": -147.64078838865356,
+    "resummed_law": []
+   },
+   {
+    "block": "control_high",
+    "q": 30025,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.3248003382599469e-15,
+    "first_order_law": 15.210118359903966,
+    "resummed_law": []
+   },
+   {
+    "block": "control_high",
+    "q": 30029,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.09560634739275e-15,
+    "first_order_law": -109.55743247169048,
+    "resummed_law": []
+   },
+   {
+    "block": "control_high",
+    "q": 30031,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 8.652143225706872e-16,
+    "first_order_law": -63.40148480086419,
+    "resummed_law": []
+   },
+   {
+    "block": "control_high",
+    "q": 30035,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.117923544284012e-15,
+    "first_order_law": 48.8768835114288,
+    "resummed_law": []
+   },
+   {
+    "block": "control_low",
+    "q": 301,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.0635941850381543e-15,
+    "first_order_law": -13.995356101043484,
+    "resummed_law": []
+   },
+   {
+    "block": "control_low",
+    "q": 305,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 8.193482399507978e-16,
+    "first_order_law": 42.79458517596585,
+    "resummed_law": []
+   },
+   {
+    "block": "control_low",
+    "q": 307,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 9.948268455319477e-16,
+    "first_order_law": 33.6023437881107,
+    "resummed_law": []
+   },
+   {
+    "block": "control_low",
+    "q": 311,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.1198180919173943e-15,
+    "first_order_law": 50.372858925611425,
+    "resummed_law": []
+   },
+   {
+    "block": "control_low",
+    "q": 313,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 6.674986168286648e-16,
+    "first_order_law": -6.023564999609372,
+    "resummed_law": []
+   },
+   {
+    "block": "control_low",
+    "q": 317,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 7.145217053803612e-16,
+    "first_order_law": -3.458292000394488,
+    "resummed_law": []
+   },
+   {
+    "block": "control_low",
+    "q": 319,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 8.572881485556282e-16,
+    "first_order_law": 26.549612559664048,
+    "resummed_law": []
+   },
+   {
+    "block": "control_low",
+    "q": 323,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.1647994663596688e-15,
+    "first_order_law": 11.519442224115322,
+    "resummed_law": []
+   },
+   {
+    "block": "control_low",
+    "q": 325,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.49781081439728e-15,
+    "first_order_law": -23.73969088196275,
+    "resummed_law": []
+   },
+   {
+    "block": "control_low",
+    "q": 329,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 8.877276429343875e-16,
+    "first_order_law": -14.873500285332074,
+    "resummed_law": []
+   },
+   {
+    "block": "control_low",
+    "q": 331,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.1275124108307366e-15,
+    "first_order_law": -18.041351527898662,
+    "resummed_law": []
+   },
+   {
+    "block": "control_low",
+    "q": 335,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.0732762170380831e-15,
+    "first_order_law": 7.83505707890989,
+    "resummed_law": []
+   },
+   {
+    "block": "main",
+    "q": 2989,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.2218406630576425e-15,
+    "first_order_law": 17.621897930836607,
+    "resummed_law": []
+   },
+   {
+    "block": "main",
+    "q": 2993,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 8.376346217103457e-16,
+    "first_order_law": 54.8185538582936,
+    "resummed_law": []
+   },
+   {
+    "block": "main",
+    "q": 2995,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.7486753457753078e-15,
+    "first_order_law": 15.197985009333546,
+    "resummed_law": []
+   },
+   {
+    "block": "main",
+    "q": 2999,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.5029052020820959e-15,
+    "first_order_law": 77.27273158422376,
+    "resummed_law": []
+   },
+   {
+    "block": "main",
+    "q": 3001,
+    "blind": false,
+    "exact_up": [
+     1543
+    ],
+    "exact_down": [],
+    "pred_up": [
+     1543
+    ],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 9.62426888998016e-16,
+    "first_order_law": 1591.5499510084394,
+    "resummed_law": [
+     1501
+    ]
+   },
+   {
+    "block": "main",
+    "q": 3005,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.0729207850616895e-15,
+    "first_order_law": -21.339423764090593,
+    "resummed_law": []
+   },
+   {
+    "block": "main",
+    "q": 3007,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.040330084736149e-15,
+    "first_order_law": 172.63850988663717,
+    "resummed_law": []
+   },
+   {
+    "block": "main",
+    "q": 3011,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.4170448107135343e-15,
+    "first_order_law": -134.1578369305536,
+    "resummed_law": []
+   },
+   {
+    "block": "main",
+    "q": 3013,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 9.007313120872377e-16,
+    "first_order_law": 48.443030534730745,
+    "resummed_law": []
+   },
+   {
+    "block": "main",
+    "q": 3017,
+    "blind": true,
+    "exact_up": [],
+    "exact_down": [],
+    "pred_up": [],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.2802860240451792e-15,
+    "first_order_law": 162.24565339671074,
+    "resummed_law": []
+   },
+   {
+    "block": "main",
+    "q": 3019,
+    "blind": true,
+    "exact_up": [
+     22
+    ],
+    "exact_down": [],
+    "pred_up": [
+     22
+    ],
+    "pred_down": [],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 8.938943213231795e-16,
+    "first_order_law": -506.3750134720039,
+    "resummed_law": []
+   },
+   {
+    "block": "main",
+    "q": 3023,
+    "blind": true,
+    "exact_up": [
+     17
+    ],
+    "exact_down": [
+     347
+    ],
+    "pred_up": [
+     17
+    ],
+    "pred_down": [
+     347
+    ],
+    "crossings_match": true,
+    "deep_sign_agreement": "1480/1480",
+    "max_rel_residual": 1.0534013422161147e-15,
+    "first_order_law": 604.9734829174396,
+    "resummed_law": []
+   }
+  ]
+ },
+ "harmonics_q3001": {
+  "sealed_k": [
+   1,
+   3,
+   5,
+   7,
+   9,
+   11,
+   13,
+   15,
+   17,
+   19,
+   21,
+   23,
+   25
+  ],
+  "exact_leader_changes": [
+   [
+    1543,
+    1,
+    3
+   ]
+  ],
+  "pairwise_predictions": 78,
+  "pairwise_mismatches": [],
+  "pairwise_prediction_window": "122..1600, comparing n-1 to n",
+  "exact_crossings_in_window_winner_loser_n": [
+   [
+    15,
+    13,
+    145
+   ],
+   [
+    15,
+    7,
+    129
+   ],
+   [
+    19,
+    23,
+    176
+   ],
+   [
+    3,
+    1,
+    1543
+   ]
+  ],
+  "all_pairwise_swaps_through_600": 30,
+  "distinct_central_anchors_for_swaps": 106,
+  "post_hoc_scan_k_le_201": {
+   "method": "referee through 120, transfer forecast through 1600; no bound on larger k or n",
+   "leader_changes": [
+    [
+     1543,
+     1,
+     3
+    ]
+   ],
+   "runner_up": {
+    "2": 3,
+    "10": 3,
+    "100": 3,
+    "1000": 3,
+    "1600": 1
+   }
+  }
+ }
+}

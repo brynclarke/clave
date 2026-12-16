@@ -23,7 +23,7 @@ from lanes.field import maxplus_critical_cycle_mean, permute_arcs  # noqa: E402
 LORE_TOKENS = ("clave", "iykyk", "clathrate", "wormhole", "louisiane", "drei-glaser", "crucible")
 
 FALLBACK_STDLIB_39 = {
-    "__future__", "abc", "argparse", "array", "ast", "atexit", "bisect", "cmath", "collections", "copy",
+    "__future__", "abc", "argparse", "array", "ast", "atexit", "base64", "bisect", "cmath", "collections", "concurrent", "copy",
     "csv", "ctypes", "dataclasses", "datetime", "decimal", "enum", "fractions",
     "functools", "glob", "gzip", "hashlib", "heapq", "hmac", "importlib", "inspect",
     "io", "itertools", "json", "logging", "math", "operator", "os", "pathlib",
@@ -31,7 +31,7 @@ FALLBACK_STDLIB_39 = {
     "shutil", "signal", "socket", "sqlite3", "stat", "statistics", "string",
     "struct", "subprocess", "sys", "tempfile", "textwrap", "threading", "time",
     "timeit", "traceback", "types", "typing", "unittest", "urllib", "uuid",
-    "warnings", "weakref", "xml", "zipfile", "zlib",
+    "warnings", "wave", "weakref", "xml", "zipfile", "zlib",
 }
 STDLIB_NAMES = set(getattr(sys, "stdlib_module_names", FALLBACK_STDLIB_39)) | FALLBACK_STDLIB_39 | set(sys.builtin_module_names)
 
