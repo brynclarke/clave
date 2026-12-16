@@ -13,6 +13,7 @@ tracks:
       - examples/mint_syracuse_prefix_cover.py
       - examples/mint_quartz_polytype_pair.py
       - examples/mint_spinel_exchange_twins.py
+      - examples/rhythm_lift.py
       - referee/verify_white.py
       - tests/test_verify_white.py
   cold_calibration:

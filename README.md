@@ -23,6 +23,19 @@ python3 -I -B -m unittest discover -s tests -v         # Run 41 unit, anti-forge
 python3 -I -B examples/mint_spinel_exchange_twins.py --out /tmp/slot07.cert.json
 ```
 
+**Hear the seam.** Tap `abbabaaabaaa` and `aaabbaababaa`, accenting the `b`s. They have identical accent-pair counts at every cyclic lag. If each click throws a railway switch, will the two timetables cost the same? Run `python3 -I -B examples/rhythm_lift.py` (add `--out-dir /tmp/rhythm` to keep the four proofs).
+
+<details>
+<summary>How to hide the difference for arbitrarily long excerpts</summary>
+
+On `3,001` tracks, let `w = 934`, so `w² + w + 1 = 0` modulo `3,001`. A soft click sends `x → wx`; a loud one sends `x → 1 − wx`. Order matters: one bar moves every track by `1,135` in the first rhythm and by `0` in the second. Close the bar straight and you get **one circuit versus 3,001**. Glue it back with one extra turn `x → wx`, without spending another tick, and both have one fixed track and 1,000 triples.
+
+Each tick takes one or two time units. Each circuit must close modulo `3,001`, so its minimum extra wait here is `−ticks mod 3,001`. Insert `1,089` soft clicks after every beat, or `1,089 + 9,003k` for any integer `k ≥ 0`. The padding is a multiple of three, so the switches are unchanged. Adding `9,003k` also leaves the waits unchanged.
+
+With beat spacing `s`, any window of `3s` ticks samples at most three original beats, whose cyclic distributions match. At `3s + 1` the spaced `bbab` first distinguishes them. The listening horizon can grow without bound while the timetable costs stay fixed.
+
+</details>
+
 ## Live Track 1 — [The White Dozen (`6 / 12` Slots Filled · `6 / 4+` Families Unlocked)](docs/WHITE_DOZEN_GALLERY.md)
 
 Can local cutoff descriptors and message-passing GNNs (`SchNet`, `SOAP-2`, `k`-round 1-WL MPNNs, local `SO(3)` atom-centered balls) distinguish real periodic crystals? Qualifying pairs (`d_NN ∈ [1.30, 3.20] Å`, `R_c ≥ 6.00 Å`, `R_c / d_NN ≥ 2.20`, `≤ 3` pairs per `topology_family` across `≥ 4` framework families; full 12-slot board in **[`docs/WHITE_DOZEN_GALLERY.md`](docs/WHITE_DOZEN_GALLERY.md)**):
