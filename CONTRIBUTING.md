@@ -4,7 +4,7 @@
 
 ## Fastest Way to Start (`< 5 Minutes`)
 
-Open **[`GOOD_FIRST_CERTS.md`](GOOD_FIRST_CERTS.md)**, pick an unclaimed target from Rung 1, Rung 2, or Rung 3, and run one of the six pure-stdlib starter generators in `examples/`:
+Open **[`GOOD_FIRST_CERTS.md`](GOOD_FIRST_CERTS.md)**, pick an unclaimed target from Rung 1, Rung 2, or Rung 3, and run one of the seven pure-stdlib starter generators in `examples/`:
 
 ```sh
 python3 -I -B examples/mint_carry_crossover.py --q 2049 --out certs/community/fermat_q2049_n225.cert.json

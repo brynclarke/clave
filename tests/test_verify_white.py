@@ -757,7 +757,7 @@ class TestVerifyWhiteReferee(unittest.TestCase):
         self.assertEqual(VW.OFFICIAL_PESPLIB_2026["BL1"], (2688, 7985, 6133852, 3668148))
         tally = Counter()
         targets = sorted((ROOT / "certs").glob("*.cert.json")) + sorted((ROOT / "certs/community").glob("*.cert.json"))
-        self.assertEqual(len(targets), 13)
+        self.assertEqual(len(targets), 15)
         for p in targets:
             VW.verify_file(p, topology_tally=tally)
         # 5 community White Dozen families + immutable Day-1 car05 seed (hex_tetrahedral_polytype) = 6 distinct families
@@ -767,7 +767,7 @@ class TestVerifyWhiteReferee(unittest.TestCase):
                 "tetragonal_screw_framework": 1,
                 "zeolite_cha_cage": 1,
                 "zeolite_sod_cage": 1,
-                "cubic_spinel_octa": 1,
+                "cubic_spinel_octa": 2,  # Slot 07 and Slot 08; the all-atom stacking pair does not qualify
                 "trigonal_silica_net": 1,
             },
         )
@@ -1053,6 +1053,52 @@ class TestVerifyWhiteReferee(unittest.TestCase):
         c7["pairs"][0]["require_wl_fixed_point"] = False
         tags = [VW.verify_blind_crystal_pair({"pairs": [dict(c7["pairs"][0], wl_rounds=k)]})["pairs_verified"][0]["wl_blind"] for k in (1, 2)]
         self.assertEqual(tags, ["1_rounds", "all_rounds"])
+
+    def test_47_all_atom_spinel_pairs_twins_at_a_wl_fixed_point_and_a_radial_only_stacking_pair(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("mint_spinel_all_atom_pairs", ROOT / "examples/mint_spinel_all_atom_pairs.py")
+        mint_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mint_mod)
+        p_tw = ROOT / "certs/community/cubic_spinel_all_atom_exchange_twins.cert.json"
+        p_st = ROOT / "certs/community/cubic_spinel_all_atom_stacking_k2_vs_k4.cert.json"
+        # The generator reproduces both shipped files byte for byte.
+        minted = {kind: mint_mod.mint(kind, "256", "211/200") for kind in ("twins", "census")}
+        for kind, path in (("twins", p_tw), ("census", p_st)):
+            self.assertEqual(json.dumps(minted[kind], indent=1, sort_keys=True) + "\n", path.read_text(encoding="utf-8"))
+        # Twins: every atom present (d_NN^2 = 3 is the Mg-O bond), species-resolved shells and 1-WL equal at
+        # 16.88 A with the colouring at a fixed point, separated only by closed Ti-Ti 4-loops.
+        tally = Counter()
+        r_tw = VW.verify_file(p_tw, topology_tally=tally)["result"]["pairs_verified"][0]
+        self.assertEqual((r_tw["blind_d2"], r_tw["rc_over_dnn_sq"], r_tw["wl_blind"]), ("256", "256/3", "all_rounds"))
+        self.assertEqual(r_tw["separator"], "nb_4_species_loops:split_verified")
+        self.assertEqual(r_tw["species"], ["Mg", "O", "Ti"])
+        raw_tw = VW._strict_json_loads(p_tw.read_text(encoding="utf-8"))["pairs"][0]
+        self.assertEqual(Counter(raw_tw["crystal_a"]["species"]), Counter({"O": 16, "Mg": 8, "Ti": 4}))
+        self.assertTrue(raw_tw["require_wl_fixed_point"])
+        # The separator: no closed Ti-Ti 4-loop in "rods", 4 per Ti atom (4/7 per atom) in the exchange twin.
+        loops = []
+        for cryst in (raw_tw["crystal_a"], raw_tw["crystal_b"]):
+            gram = [[VW.q_from(v) for v in row] for row in cryst["gram_matrix"]]
+            pts, sp = VW._parse_crystal_sites_and_species(cryst)
+            loops.append(VW._universal_cover_nb_loops_per_site(gram, pts, Fraction(24), 4, species=sp, bond_species=["Ti", "Ti"]))
+        self.assertEqual(loops, [{}, {("Ti", "Ti", "Ti", "Ti"): Fraction(4, 7)}])
+        # One gallery slot between the two files: the twins take Slot 08 and count once for their family; the
+        # stacking pair is a benchmark beside it (test_40 sees the family at 2 with all three spinel files present).
+        raw_st = VW._strict_json_loads(p_st.read_text(encoding="utf-8"))["pairs"][0]
+        self.assertIs(raw_tw["qualifies_white_dozen"], True)
+        self.assertIs(raw_st["qualifies_white_dozen"], False)
+        self.assertEqual(dict(tally), {"cubic_spinel_octa": 1})
+        # A crystal against itself has nothing to separate on.
+        same = copy.deepcopy(minted["twins"])
+        same["pairs"][0].update({"blind_cutoff_d2": "36", "crystal_b": copy.deepcopy(same["pairs"][0]["crystal_a"])})
+        with self.assertRaises(ValueError):
+            VW.verify_blind_crystal_pair(same)
+        # Stacking pair: radial only. Asking for two rounds of 1-WL at the same cutoff must fail.
+        st = copy.deepcopy(minted["census"])
+        self.assertFalse(st["pairs"][0]["require_wl_blind"])
+        st["pairs"][0].update({"require_wl_blind": True, "wl_rounds": 2})
+        with self.assertRaisesRegex(ValueError, "1-WL message-passing colors differ"):
+            VW.verify_blind_crystal_pair(st)
 
 
 if __name__ == "__main__":
