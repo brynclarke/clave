@@ -44,8 +44,8 @@ def show_scoreboard_and_preflight(root: Path) -> int:
     state = "OK" if healthy else f"FAULT (hash_mismatches={n_bad})"
 
     lines = [
-        f"clave v0.2-car2 · Preflight [{state}] · Governing Equation: Gamma * x = T * z",
-        "  12-Car Jump  : [✓ Car 1] [WHITE Car 2] [Cars 3..6 Pre-Registered] || [Cars 7..12 Open Flight -> keystone.white]",
+        f"clave v0.3-car3 · Preflight [{state}] · Governing Equation: Gamma * x = T * z",
+        "  12-Car Jump  : [✓ Car 1] [✓ Car 2] [WHITE Car 3] [Cars 4..6 Pre-Registered] || [Cars 7..12 Open Flight -> keystone.white]",
         f"  Certificates : {len(seed_certs)} ramp seed certs | {len(comm_certs)} community paddock certs (`certs/community/`)",
         f"  Environment  : Python {sys.version.split()[0]} | IEEE-754 subnormals={ieee_ok} | C={os.path.basename(str(cc_path))} | manifest={n_sealed - n_bad}/{n_sealed}",
         "  First PR (5m): see GOOD_FIRST_CERTS.md & examples/mint_*.py",

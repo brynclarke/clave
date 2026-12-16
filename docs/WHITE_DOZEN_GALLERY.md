@@ -13,27 +13,29 @@ To prevent trivial lattice inflation or single-family polytype padding, `referee
 3. **Dimensionless Shell Horizon:** **`R_c / d_NN ≥ 11/5 = 2.20`** (`(R_c / d_NN)^2 ≥ 121/25 = 4.84`), ruling out shallow first-shell polytypes such as `Ice Ih` vs `Ice Ic` (`R_c / d_NN = √(8/3) = 1.63 < 2.20`).
 4. **Multi-Family Structural Diversity:** At most **`3` slots per `topology_family`**, requiring **at least `4` distinct 3D framework families** across the 12 slots.
 
-## Live Gallery Status: `2 / 12` Slots Filled (`2 / 4+` Families · Max `R_c = 7.28 Å` · Max `R_c / d_NN = 2.45×`)
+## Live Gallery Status: `6 / 12` Slots Filled (`6 / 4+` Crystal Families Live · Max `R_c = 16.88 Å` · Max `R_c / d_NN = 5.66×`)
 
-| Slot | Status | Crystal Isomer Pair | Topology Family (`≤ 3`) | `d_NN` (`Å`) | Blind `R_c` (`Å`) | `R_c / d_NN` | Local Models Blinded Inside `R_c` | Splitting Shell | Proof Certificate |
+| Slot | Status | Crystal Isomer Pair | Topology Family (`≤ 3`) | `d_NN` (`Å`) | Blind `R_c` (`Å`) | `R_c / d_NN` | Local Models Blinded Inside `R_c` | Separator | Proof Certificate |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | *0 (Ref)* | *Warmup* | `Ice Ih (2H)` vs `Ice Ic (3C)` | `hex_tetrahedral` *(non-qualifying)* | `2.76` | `4.50` | `1.63×` *(< 2.20)* | 2-Body RDF + `∞`-round 1-WL MPNN | `4.59 Å` (`d²=25/24`) | `certs/car05_blind_crystal_seed.cert.json` |
 | **Slot 01** | **VERIFIED** | `4H (ABCB)` vs `8H₂ (ABACBCAB)` | `hex_tetrahedral_polytype` (`1/3`) | `3.15` | **`7.28`** | **`2.31×`** (`√(16/3)`) | Exact 2-Body RDF / SOAP-2 radial shells | `8.54 Å` (`d²=11/4`) | `certs/car05_blind_crystal_seed.cert.json` |
-| **Slot 02** | **VERIFIED** | `P4₁` Chiral Screw vs Staircase Glide | `tetragonal_screw_framework` (`1/3`) | `2.60` | **`6.36`** | **`2.45×`** (`√6`) | 2-Body RDF **+ `∞`-round 1-WL GNN** (`SchNet`/MPNN) | `6.54 Å` (`d²=19`) | `certs/community/tetragonal_m4_screw_vs_glide.cert.json` |
-| **Slot 03** | *OPEN* | *Target: `5`-Grid Tetragonal Screw vs Glide (`m=5`)* | `tetragonal_screw_framework` (`2/3`) | *`~2.60`* | *`≥ 6.36`* | *`≥ 2.45×`* | *RDF + `∞`-round 1-WL GNN (`mint_blind_crystal_pair.py --grid-mod 5`)* | *`d²=19`* | *Claim via PR (`GOOD_FIRST_CERTS.md`)* |
-| **Slot 04** | *OPEN* | *Target: `12H` / `15R` SiC Polytypes (`a = 3.10 Å`)* | `hex_tetrahedral_polytype` (`2/3`) | *`1.90`* | *`≥ 6.20`* | *`≥ 3.26×`* | *RDF + multi-round 1-WL (`d² ≥ 4`)* | *`> 6.20 Å`* | *Claim via PR* |
-| **Slot 05** | *OPEN* | *Target: IZA `SOD` Loewenstein `Al/Si` Ordering Pair* | `zeolite_sod_cage` (`0/3`) | *`~3.10`* | *`≥ 6.20`* | *`≥ 2.20×`* | *All-atom `SO(3)` 3D balls + 1-WL (`Pozdnyakov` / Ewald split)* | *`> R_c`* | *Claim via PR* |
-| **Slot 06** | *OPEN* | *Target: IZA `LTA` / `CHA` / `FAU` Zeolite Isomers* | `zeolite_lta_cha_fau` (`0/3`) | *`1.65–3.15`* | *`≥ 6.00`* | *`≥ 2.20×`* | *RDF + 1-WL / 3-body angular GNNs* | *`> R_c`* | *Claim via PR* |
-| **Slot 07** | *OPEN* | *Target: Cubic Spinel / Inverse-Spinel Cation Order* | `cubic_spinel_octa` (`0/3`) | *`1.90–2.95`* | *`≥ 6.00`* | *`≥ 2.20×`* | *RDF + `k`-round 1-WL MPNN* | *`> R_c`* | *Claim via PR* |
-| **Slot 08** | *OPEN* | *Target: Rocksalt / Perovskite Superlattice Orderings* | `cubic_perovskite_rocksalt` (`0/3`) | *`2.00–2.90`* | *`≥ 6.00`* | *`≥ 2.20×`* | *RDF + 1-WL / Pauling homometric shells* | *`> R_c`* | *Claim via PR* |
-| **Slot 09** | *OPEN* | *Target: Chiral Quartz / Cristobalite `3₁` vs Glide Nets* | `trigonal_silica_net` (`0/3`) | *`1.61–3.06`* | *`≥ 6.00`* | *`≥ 2.20×`* | *RDF + `∞`-round 1-WL GNN* | *`> R_c`* | *Claim via PR* |
-| **Slot 10** | *OPEN* | *Target: Clathrate / Prussian-Blue Vacancy Frameworks* | `cubic_vacancy_cage` (`0/3`) | *`2.10–3.10`* | *`≥ 6.00`* | *`≥ 2.20×`* | *RDF + 1-WL + `nb_loop_per_site` universal-cover loops* | *`> R_c`* | *Claim via PR* |
-| **Slot 11** | *OPEN* | *Target: Highest Dimensionless `R_c / d_NN` Record* | *Any family (`≤ 3` cap)* | *`1.30–3.20`* | *`≥ 8.00`* | *Beat `2.45×`* | *RDF + 1-WL + `SO(3)` local congruence* | *`> R_c`* | *Claim via PR* |
-| **Slot 12** | *OPEN / VAULT* | *Ultra-Deep All-Atom `SO(3)` + Ewald Split (`slot_15`)* | *Pre-committed SHA-256 (`HIDDEN_BONUS_VAULT.json`)* | *`1.30–3.20`* | *`>> 7.28`* | *Frontier* | *Exact 24-rotation 3D `SO(3)` ball congruence (`so3_ewald_carry_pair`)* | *Ewald `ΔVar(Φ)`* | *Open race vs Sealed Day-12 Vault* |
+| **Slot 02** | **VERIFIED** | `P4₁` Chiral Screw vs Staircase Glide | `tetragonal_screw_framework` (`1/3`) | `2.60` | **`6.36`** | **`2.45×`** (`√6`) | 2-Body RDF **+ `∞`-round 1-WL GNN** (`SchNet`/MPNN) | `6.54 Å` (`d²=20`) | `certs/community/tetragonal_m4_screw_vs_glide.cert.json` |
+| **Slot 03** | **VERIFIED** | `IZA CHA (SSZ-13, R-3m)` Loewenstein `Al/Si` (`Si/Al = 8.33`) | `zeolite_cha_cage` (`1/3`) | `3.08` | **`8.94`** | **`2.91×`** | Partial RDFs (`Al/Si`) **+ `3`-round 1-WL GNN** | `9.38 Å` (`3`-WL `d²=88`) | `certs/community/iza_cha_rhombohedral_loewenstein.cert.json` |
+| **Slot 04** | **VERIFIED** | `IZA SOD (Im-3m)` Loewenstein `Al/Si` (`Si/Al = 6.80`) | `zeolite_sod_cage` (`1/3`) | `3.14` | **`15.54`** | **`4.95×`** (`√(49/2)`) | **Continuous `SO(3)` 3D balls** + `k0_slab_term` (`80 meV/site`) | `15.70 Å` (`r²=50`, `ΔVar=64/13`) | `certs/community/iza_sod_so3_ewald_loewenstein.cert.json` |
+| **Slot 05** | *OPEN* | *Target: `12H` / `15R` SiC Polytypes (`a = 3.10 Å`)* | `hex_tetrahedral_polytype` (`2/3`) | *`1.90`* | *`≥ 6.20`* | *`≥ 3.26×`* | *RDF + multi-round 1-WL (`d² ≥ 4`)* | *`> 6.20 Å`* | *Claim via PR* |
+| **Slot 06** | *OPEN* | *Target: IZA `LTA` / `FAU` / `MFI` Zeolite Isomers* | `zeolite_lta_fau_mfi` (`0/3`) | *`1.65–3.15`* | *`≥ 6.00`* | *`≥ 2.20×`* | *Partial RDFs + 1-WL / 3-body angular GNNs* | *`> R_c`* | *Claim via PR* |
+| **Slot 07** | **VERIFIED** | `Mg[MgTi]O₄` Inverse-Spinel Exchange-Twin Sublattices | `cubic_spinel_octa` (`1/3`) | `2.98` | **`16.88`** | **`5.66×`** (`√32`) | Per-Site Radial **+ `∞`-round 1-WL at all radii** | `nb_4_loops: 0 ≠ 4` (`d²=24`) | `certs/community/cubic_spinel_rods_vs_crankshafts.cert.json` |
+| **Slot 08** | *OPEN* | *Target: All-Atom Spinel / Rocksalt / Perovskite Orderings* | `cubic_spinel_octa` (`2/3`) or `rocksalt` | *`1.80–2.98`* | *`≥ 6.00`* | *`≥ 2.20×`* | *Species-resolved RDF + 1-WL (`bond_species` loops)* | *`nb_loop` or radial* | *Claim via PR* |
+| **Slot 09** | **VERIFIED** | `β`-Quartz-Metric Layer Polytypes `(HZ)` vs `(HHHZZZ)` | `trigonal_silica_net` (`1/3`) | `3.10` | **`6.98`** | **`2.26×`** (`√(117/23)`) | 2-Body RDF **+ `∞`-round 1-WL GNN** (`120°` hex cell) | `7.30 Å` (`d²=128/15`) | `certs/community/trigonal_quartz_layers_hz_vs_hhhzzz.cert.json` |
+| **Slot 10** | *OPEN* | *Target: Deeper `6+`-Layer Quartz / Tridymite Silica Nets* | `trigonal_silica_net` (`2/3`) | *`3.10`* | *`≥ 9.00`* | *`≥ 2.90×`* | *Per-Site Radial + 1-WL / universal-cover loops* | *`> R_c` or `nb_loop`* | *Claim via PR* |
+| **Slot 11** | *OPEN* | *Target: Highest Dimensionless `R_c / d_NN` Record* | *Any family (`≤ 3` cap)* | *`1.30–3.20`* | *`≥ 10.00`* | *Beat `5.66×`* | *RDF + 1-WL + `SO(3)` local congruence* | *`> R_c` or `nb_loop`* | *Claim via PR* |
+| **Slot 12** | *OPEN / VAULT* | *Ultra-Deep All-Atom `SO(3)` + Ewald Split (`slot_15`)* | *Pre-committed SHA-256 (`HIDDEN_BONUS_VAULT.json`)* | *`1.30–3.20`* | *`> 16.88`* | *Frontier* | *Continuous 3D `SO(3)` ball congruence (`so3_ewald_carry_pair`)* | *Ewald `k0_slab_term`* | *Open race vs Sealed Day-12 Vault* |
 
 ## Mint a New Slot Locally in Under 5 Seconds
 
 ```sh
-python3 -I -B examples/mint_blind_crystal_pair.py --grid-mod 5 --scale "3/2"     --out certs/community/tetragonal_m5_screw_vs_glide.cert.json
+python3 -I -B examples/mint_blind_crystal_pair.py --grid-mod 5 --scale "3/2" --out certs/community/tetragonal_m5_screw_vs_glide.cert.json
+python3 -I -B examples/mint_quartz_polytype_pair.py --word-a HZ --word-b HHHZZZ --out /tmp/slot09.cert.json
+python3 -I -B examples/mint_spinel_exchange_twins.py --out /tmp/slot07.cert.json
 python3 -I -B clave.py white
 ```

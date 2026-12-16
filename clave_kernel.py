@@ -852,27 +852,27 @@ def certified_spur_ratio(q, n, xi):
             "fund_bounds": fmt160(iv_1, 9), "certified_ratio_lo": round(iv_xi[0] / max(1, iv_1[1]), 6)}
 
 def high_wedge_crossover(q=9, n_target=63, c_law=7, c_rival=1):
-    q, n_target = int(q), int(n_target)
+    q, n_target, c_law, c_rival = int(q), int(n_target), int(c_law), int(c_rival)
     if q < 3 or (q % 2 == 0) or n_target < 2: raise ValueError("high_wedge_crossover requires odd q >= 3 and n >= 2")
-    burn = 5; pad = burn * n_target + 64; rmax = int(math.floor(n_target * math.log2(q))) + 2; L = pad + rmax + 1; out = {}
+    burn = 5; pad = burn * n_target + 64; rmax = int(math.floor(n_target * math.log2(q))) + 2; L = pad + rmax + 1; out, tr = {}, {}
     for c in (c_law, c_rival):
-        prev, curr, M, p_prev, p_curr = [1.0 + 0j] * L, [0j] * L, 1, 0.0, 0.0
+        prev, curr, M, seq = [1.0 + 0j] * L, [0j] * L, 1, [1.0]
         for n in range(1, n_target + 1):
             M *= q; ls, re_i = burn * (n - 1), L - 1; curr[ls] = 0j; xs = [0] * L
-            xs[pad] = (c % q) if n == 1 else c
+            xs[pad] = c % M
             for i in range(pad, re_i): v2 = xs[i] << 1; xs[i + 1] = v2 - M if v2 >= M else v2
             for i in range(pad - 1, ls - 1, -1): v = xs[i + 1]; xs[i] = (v >> 1) if (v & 1) == 0 else ((v + M) >> 1)
             for i in range(ls, re_i):
                 fr = float((xs[i] * (1 << 53)) // M) / float(1 << 53)
                 curr[i + 1] = 0.5 * (cmath.exp(1j * TAU * fr) * prev[i] + curr[i])
             prev, curr = curr, prev
-            if n in (n_target - 1, n_target):
-                bv = max(abs(prev[pad + r]) for r in range(rmax + 1) if c * (1 << r) < M)
-                if n == n_target - 1: p_prev = round(bv, 9)
-                else: p_curr = round(bv, 9)
-        out[c] = (p_prev, p_curr)
+            rays = [abs(prev[pad + r]) for r in range(rmax + 1) if c * (1 << r) < M]
+            seq.append(max(rays) if rays else 0.0)
+        tr[c] = seq
+        out[c] = (round(seq[n_target - 1], 9), round(seq[n_target], 9))
+    first_x = next((n for n in range(2, n_target + 1) if tr[c_rival][n - 1] < tr[c_law][n - 1] and tr[c_rival][n] > tr[c_law][n]), None)
     return {"q": q, "n": n_target, f"c{c_law}_prev": out[c_law][0], f"c{c_rival}_prev": out[c_rival][0],
-            f"c{c_law}_at_n": out[c_law][1], f"c{c_rival}_at_n": out[c_rival][1]}
+            f"c{c_law}_at_n": out[c_law][1], f"c{c_rival}_at_n": out[c_rival][1], "first_crossover_n": first_x}
 
 def complex_wait_mirror(K, soft=2.5):
     wh = run_wheel(K, seeds_list=[101, 102, 103, 104], soft=soft, ticks=2000, burn=500, track_slips=False)["runs"]

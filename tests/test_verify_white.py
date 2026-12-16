@@ -229,14 +229,648 @@ class TestVerifyWhiteReferee(unittest.TestCase):
     def test_21_official_pesplib_bl1_and_r1l1_mir_certificates_verify(self):
         bl1 = VW.verify_file(ROOT / "certs/community/pesplib_bl1_mir_dual.cert.json")["result"]
         self.assertEqual(bl1["pesplib_instance"], "BL1")
-        self.assertGreaterEqual(Fraction(bl1["certified_lower_bound"]), Fraction(1665297, 1))
+        self.assertGreaterEqual(Fraction(bl1["certified_lower_bound"]), Fraction(3302781, 1))
         r1l1 = VW.verify_file(ROOT / "certs/community/pesplib_r1l1_mir_dual.cert.json")["result"]
         self.assertEqual(r1l1["pesplib_instance"], "R1L1")
-        self.assertGreaterEqual(Fraction(r1l1["certified_lower_bound"]), Fraction(6087821, 1))
+        self.assertGreaterEqual(Fraction(r1l1["certified_lower_bound"]), Fraction(13518300, 1))
 
     def test_22_white_dozen_slot2_tetragonal_screw_vs_glide_verifies(self):
         res = VW.verify_file(ROOT / "certs/community/tetragonal_m4_screw_vs_glide.cert.json")["result"]
         self.assertEqual(res["pairs_verified"][0]["rc_over_dnn_sq"], "6")
+
+    def test_23_vacuous_n51_loose_global_prefix_cover_rejected(self):
+        vacuous_n51 = {
+            "kind": "syracuse_wedge_rational",
+            "q3_n1_cyclotomic": {"a": -1, "b": 1, "den": 3},
+            "q3_n1_M1_squared": "1/3",
+            "global_prefix_certificates": [{
+                "q": 3,
+                "n": 51,
+                "witness_xi": 1,
+                "enclosure": ["1/1000000", "1/1"],
+                "pruned_prefixes": [[1, 1], [2, 1]],
+                "surviving_leaves": [],
+            }],
+            "certified_crossovers": [],
+        }
+        with self.assertRaises(ValueError):
+            VW.verify_syracuse_wedge_rational(vacuous_n51)
+
+    def test_24_base9_catalan_crossover_and_c_rival_unit_guard(self):
+        import clave_kernel as CK
+        r9 = CK.high_wedge_crossover(q=9, n_target=70, c_law=7, c_rival=1)
+        self.assertEqual(r9["first_crossover_n"], 63)
+        c_seed = VW._strict_json_loads((ROOT / "certs/car03_syracuse_wedge_seed.cert.json").read_text(encoding="utf-8"))
+        for bad_c in (2, 9, 7, 18):
+            forged = copy.deepcopy(c_seed)
+            forged["certified_crossovers"][0]["c_rival"] = bad_c
+            with self.assertRaises(ValueError):
+                VW.verify_syracuse_wedge_rational(forged)
+
+    def test_25_syracuse_global_covers_n10_to_n12_and_deep_n26_verify(self):
+        r12 = VW.verify_file(ROOT / "certs/community/syracuse_q3_n10_to_n12.cert.json")["result"]
+        self.assertEqual(r12["global_prefix_trees"], 3)
+        r26 = VW.verify_file(ROOT / "certs/community/syracuse_q3_n26.cert.json")["result"]
+        self.assertEqual(r26["global_prefix_trees"], 1)
+
+    def test_26_global_prefix_relative_collar_blocks_depth200_vacuous_cover_and_markov_guards(self):
+        # Reject vacuous 2-prefix cover at depth n=200 EVEN WHEN abs width <= 10^-9 (e.g. [10^-30, 10^-10])!
+        for hi_tok in ("1", "1/10000000000"):
+            vac200 = {
+                "kind": "syracuse_wedge_rational",
+                "q3_n1_cyclotomic": {"a": -1, "b": 1, "den": 3},
+                "q3_n1_M1_squared": "1/3",
+                "certified_crossovers": [],
+                "global_prefix_certificates": [{
+                    "q": 3,
+                    "n": 200,
+                    "witness_xi": 1 << 310,
+                    "enclosure": ["1/1000000000000000000000000000000", hi_tok],
+                    "pruned_prefixes": [[1, 1], [2, 1]],
+                    "surviving_leaves": [],
+                }],
+            }
+            with self.assertRaises(ValueError):
+                VW.verify_syracuse_wedge_rational(vac200)
+
+        # Also test markov_base_ring_m0 guard against non-base-3
+        c9 = VW._strict_json_loads((ROOT / "certs/car03_syracuse_wedge_seed.cert.json").read_text(encoding="utf-8"))
+        g9 = copy.deepcopy(c9["global_prefix_certificates"][0])
+        g9["q"] = 5
+        g9["markov_base_ring_m0"] = 3
+        with self.assertRaises(ValueError):
+            VW._verify_prefix_partition_and_negbin(g9)
+
+    def test_30_noncubic_hexagonal_loewenstein_species_blind_pair_and_tt_guard(self):
+        # Non-cubic hexagonal Gram matrix (gamma = 120 deg, cos 120 = -1/2 in Q):
+        # G_xy = [[9, -9/2], [-9/2, 9]], G_zz = 1024 across 32 layers (dz = 1/32 -> d_NN^2 = 1).
+        # Block A = [Al, Si, Si, Si, Si] (len 5), Block B = [Al, Si, Si, Si, Si, Si] (len 6);
+        # Crystal A = A,A,B,A,A,B (32 sites, 6 Al : 26 Si) vs Crystal B = A,A,A,B,A,B (32 sites, 6 Al : 26 Si).
+        gram_hex = [["25", "-25/2", "0"], ["-25/2", "25", "0"], ["0", "0", "1024"]]
+        blk_a = ["Al", "Si", "Si", "Si", "Si"]
+        blk_b = ["Al", "Si", "Si", "Si", "Si", "Si"]
+        sp_seq_a = blk_a + blk_a + blk_b + blk_a + blk_a + blk_b
+        sp_seq_b = blk_a + blk_a + blk_a + blk_b + blk_a + blk_b
+        self.assertEqual(len(sp_seq_a), 32)
+        self.assertEqual(len(sp_seq_b), 32)
+
+        coords = [["0", "0", f"{k}/32"] for k in range(32)]
+        inline_sites_b = [[sp_seq_b[k], "0", "0", f"{k}/32"] for k in range(32)]
+
+        # Valid White-Dozen-qualifying non-cubic hexagonal Loewenstein pair:
+        # d_NN = 3.0 A, R_c = 3*sqrt(5) = 6.71 A >= 6.0 A, (R_c/d_NN)^2 = 5 >= 121/25!
+        # Both partial RDFs and 1-WL at blind_cutoff_d2=5 are identical; splits in 2-WL at d^2=25 and radial at d^2=225!
+        cert_wl_sep = {
+            "kind": "blind_crystal_pair",
+            "pairs": [{
+                "id": "hex_loewenstein_4A2B_wl_split",
+                "qualifies_white_dozen": True,
+                "topology_family": "zeolite_cha_hex_column",
+                "physical_scale_angstrom": "3",
+                "blind_cutoff_d2": "5",
+                "wl_rounds": 1,
+                "require_wl_blind": True,
+                "forbid_homoatomic_species": ["Al"],
+                "tt_bond_d2_range": ["1", "16"],
+                "crystal_a": {"gram_matrix": gram_hex, "sites": coords, "species": sp_seq_a},
+                "crystal_b": {"gram_matrix": gram_hex, "sites": inline_sites_b},
+                "separator": {"kind": "beyond_cutoff_wl", "sep_cutoff_d2": "25", "wl_rounds": 2},
+            }],
+        }
+        res_wl = VW.verify_blind_crystal_pair(cert_wl_sep)
+        self.assertEqual(res_wl["pairs_verified"][0]["species"], ["Al", "Si"])
+        self.assertEqual(res_wl["pairs_verified"][0]["rc_over_dnn_sq"], "5")
+
+        # Also verify partial-RDF outer-shell split at d^2 = 225 (15^2: A+A+A exists only in AAABAB!)
+        cert_rad_sep = copy.deepcopy(cert_wl_sep)
+        cert_rad_sep["pairs"][0]["separator"] = {"kind": "beyond_cutoff_radial", "sep_cutoff_d2": "225"}
+        cert_rad_sep["pairs"][0]["tt_bond_d2"] = "1"
+        del cert_rad_sep["pairs"][0]["tt_bond_d2_range"]
+        self.assertEqual(VW.verify_blind_crystal_pair(cert_rad_sep)["pairs_verified"][0]["separator"], "outer_d2_225:split_verified")
+
+        # Injecting an adjacent Al-Al Loewenstein violation at d^2 = 4 inside tt_bond_d2_range=["1","16"] must fail
+        bad_loew = copy.deepcopy(cert_wl_sep)
+        bad_sp_a = list(sp_seq_a)
+        # Swap Al at index 5 to index 2 (creating Al at 0 and Al at 2 -> d^2 = 4) while preserving stoichiometry
+        bad_sp_a[2], bad_sp_a[5] = "Al", "Si"
+        bad_loew["pairs"][0]["crystal_a"]["species"] = bad_sp_a
+        bad_loew["pairs"][0]["crystal_b"] = {"gram_matrix": gram_hex, "sites": coords, "species": list(bad_sp_a)}
+        with self.assertRaisesRegex(ValueError, "Loewenstein homoatomic"):
+            VW.verify_blind_crystal_pair(bad_loew)
+
+        # Stoichiometry mismatch, unlabeled-vs-labeled mix, and absent forbidden species typo must all fail
+        bad_stoich = copy.deepcopy(cert_wl_sep)
+        bad_stoich["pairs"][0]["crystal_a"]["species"] = ["Al"] + sp_seq_a[1:]
+        bad_stoich["pairs"][0]["crystal_b"] = {"gram_matrix": gram_hex, "sites": coords, "species": ["Si"] + sp_seq_b[1:]}
+        with self.assertRaisesRegex(ValueError, "stoichiometry"):
+            VW.verify_blind_crystal_pair(bad_stoich)
+
+        bad_mix = copy.deepcopy(cert_wl_sep)
+        del bad_mix["pairs"][0]["crystal_a"]["species"]
+        with self.assertRaisesRegex(ValueError, "mix species-labeled"):
+            VW.verify_blind_crystal_pair(bad_mix)
+
+        bad_typo = copy.deepcopy(cert_wl_sep)
+        bad_typo["pairs"][0]["forbid_homoatomic_species"] = ["Ge"]
+        with self.assertRaisesRegex(ValueError, "absent species"):
+            VW.verify_blind_crystal_pair(bad_typo)
+
+    def test_31_symmetric_dz_metric_adaptive_span_axis_permutation_invariance(self):
+        # Permute axes (x, y, z) -> (z, x, y) and (y, z, x) on tetragonal_m4_screw_vs_glide.cert.json!
+        # At blind_cutoff_d2 = 18 with G_zz = 1 (when compressed axis sits on z), exact ball requires |dz| <= 5 cells
+        # (where the old hardcoded dz in (-1,0,1) truncated z-neighbors and failed).
+        base = json.loads((ROOT / "certs/community/tetragonal_m4_screw_vs_glide.cert.json").read_text(encoding="utf-8"))
+        for perm in ((2, 0, 1), (1, 2, 0)):
+            rot_cert = copy.deepcopy(base)
+            for key in ("crystal_a", "crystal_b"):
+                c_obj = rot_cert["pairs"][0][key]
+                G_old = c_obj["gram_matrix"]
+                c_obj["gram_matrix"] = [[G_old[perm[a]][perm[b]] for b in range(3)] for a in range(3)]
+                c_obj["sites"] = [[pt[perm[0]], pt[perm[1]], pt[perm[2]]] for pt in c_obj["sites"]]
+            res = VW.verify_blind_crystal_pair(rot_cert)
+            self.assertEqual(res["pairs_verified"][0]["blind_d2"], "18")
+            self.assertEqual(res["pairs_verified"][0]["rc_over_dnn_sq"], "6")
+
+        # Asymmetric or non-positive-definite Gram matrices must be rejected
+        bad_gram = copy.deepcopy(base)
+        bad_gram["pairs"][0]["crystal_a"]["gram_matrix"] = [["1", "2", "0"], ["2", "1", "0"], ["0", "0", "1"]]
+        with self.assertRaisesRegex(ValueError, "positive-definite"):
+            VW.verify_blind_crystal_pair(bad_gram)
+
+    def test_32_so3_ewald_white_dozen_family_tally_and_anti_cheese_guards(self):
+        from collections import Counter
+        seq_a = (0, 1, 1, 0, 1, 0, 1, 0)
+        seq_b = (0, 1, 1, 0, 1, 0, 0, 1)
+
+        def make_sod_like(seq):
+            atoms = []
+            for k, b in enumerate(seq):
+                z0 = 4 * k
+                atoms.append(["Al" if b == 0 else "Si", "1" if b == 0 else "-1", 0, 0, z0 + 2])
+                atoms.append(["O", "0", 2, 2, z0 + 2])
+            return {"atoms": atoms}
+
+        # Here nearest-neighbor grid distance is r^2 = 8 (|(2,2,0)|^2 = 8);
+        # grid_scale_angstrom = "1" -> d_NN = sqrt(8) = 2.828 A in [1.30, 3.20] A!
+        # Set blind_r2 = 40 -> (R_c/d_NN)^2 = 40/8 = 5 >= 121/25, R_c = sqrt(40) = 6.32 A >= 6.0 A!
+        so3_wd = {
+            "kind": "so3_ewald_carry_pair",
+            "id": "sod_loewenstein_so3_slot",
+            "qualifies_white_dozen": True,
+            "topology_family": "zeolite_sod_cage",
+            "box_grid": [8, 8, 32],
+            "grid_scale_angstrom": "1",
+            "tt_bond_r2": 16,
+            "forbid_homoatomic_tt_species": ["Al", "Si"],
+            "blind_r2": 40,
+            "break_r2": 64,
+            "claimed_min_blind_angstrom": "6",
+            "n_layers": 8,
+            "layer_height_grid": 4,
+            "layer_charge_quantum": "1",
+            "claimed_delta_carry_variance": "1/2",
+            "dielectric_screening_eps_r": "4",
+            "reference_dopant_count": 8,
+            "min_screened_meV_per_dopant": "25",
+            "crystal_a": make_sod_like(seq_a),
+            "crystal_b": make_sod_like(seq_b),
+        }
+        # Note: in seq_a=(0,1,1,0,...), adjacent layers (k=1,2) have Same species at r^2=16 unless only Al is forbidden when Al has no adjacent 0-0!
+        # In seq_a=(0,1,1,0,1,0,1,0) and seq_b=(0,1,1,0,1,0,0,1), 0 ("Al") is NEVER adjacent in seq_a (0 at 0,3,5,7 -> wraparound 7,0 IS adjacent!).
+        # Use 12-layer Loewenstein 1:2 sequences with ZERO adjacent 0s ("Al") including wraparound!
+        seq12_a = (0, 1, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1)  # 4 Al at 0,3,7,9 (gaps 3,4,2,3) -> blind at dz=1 (r^2 < 36? gap 2 has dz=8 -> r^2=64 > 40!)
+        seq12_b = (0, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1)  # 4 Al at 0,3,5,9 (gaps 3,2,4,3 -> palindromic twin? Wait: 3,4,2,3 reversed is 3,2,4,3 -> congruent under z-reflection? In proper SO(3), rotating (x,y,z)->(y,x,-z) has det=(-1)(-1)=+1, so palindromic 1D sequence IS proper-SO(3) congruent!)
+        # Use chiral/non-palindromic 16-layer 4-Al sequences with gaps {3, 3, 4, 6} vs {3, 4, 3, 6}!
+        # Gaps >= 3 layers => min Al-Al distance is 3*4 = 12 grid units (r^2 = 144 > 40)!
+        # Wait: break_r2 must split them! With gaps {2, 2, 3, 5} (Al at 0,2,4,7 in 12 layers -> dz = 8,8,12,20; r^2 = 64,64,144,400)
+        # vs {2, 3, 2, 5} (Al at 0,2,5,7 in 12 layers -> 2-step gaps: 2+2=4 [dz=16, r^2=256] in A vs 2+3=5 [dz=20] in B!):
+        # Wait: {2,2,3,5} reversed is {5,3,2,2} -> cyclic shift of {2,2,3,5}! Need 5 Al with gaps {2,2,3,2,4} vs {2,2,2,3,4} (sum = 13 layers, box_z = 52)!
+        def make_from_gaps(gaps):
+            seq = []
+            for g in gaps:
+                seq.extend([0] + [1] * (g - 1))
+            atoms = []
+            for k, b in enumerate(seq):
+                z0 = 4 * k
+                # Charge neutrality: Al has +9/13? Use exact integer/rational charges: Al = "+8", Si = "-5" (5*8 - 8*5 = 0!)
+                atoms.append(["Al" if b == 0 else "Si", "8" if b == 0 else "-5", 0, 0, z0 + 2])
+                atoms.append(["O", "0", 2, 2, z0 + 2])
+            return {"atoms": atoms}
+
+        c_a = make_from_gaps((2, 2, 3, 2, 4))  # 5 Al, 8 Si, 13 layers -> box_z = 52
+        c_b = make_from_gaps((2, 2, 2, 3, 4))  # 5 Al, 8 Si, 13 layers -> non-isomorphic even under reflection!
+        var_a = VW._carry_prefix_variance(c_a["atoms"], 13, 4, Fraction(13, 1))
+        var_b = VW._carry_prefix_variance(c_b["atoms"], 13, 4, Fraction(13, 1))
+        self.assertNotEqual(var_a, var_b)
+
+        so3_wd.update({
+            "box_grid": [8, 8, 52],
+            "forbid_homoatomic_tt_species": ["Al"],
+            "tt_bond_r2": 16,
+            "blind_r2": 40,
+            "break_r2": 260,
+            "n_layers": 13,
+            "layer_charge_quantum": "13",
+            "claimed_delta_carry_variance": str(var_b - var_a),
+            "reference_dopant_count": 13,
+            "min_screened_meV_per_dopant": "25",
+            "crystal_a": c_a,
+            "crystal_b": c_b,
+        })
+
+        shared_tally = Counter()
+        # Seed 2 slots in `zeolite_sod_cage` via blind_crystal_pair + 1 via so3_ewald_carry_pair (= 3/3 allowed)
+        bcp_base = json.loads((ROOT / "certs/community/tetragonal_m4_screw_vs_glide.cert.json").read_text(encoding="utf-8"))
+        bcp_sod = copy.deepcopy(bcp_base)
+        bcp_sod["pairs"][0]["topology_family"] = "zeolite_sod_cage"
+        VW.verify_blind_crystal_pair(bcp_sod, topology_tally=shared_tally)
+        VW.verify_blind_crystal_pair(bcp_sod, topology_tally=shared_tally)
+        res_so3 = VW.verify_so3_ewald_carry_pair(so3_wd, topology_tally=shared_tally)
+        self.assertTrue(res_so3["qualifies_white_dozen"])
+        self.assertEqual(shared_tally["zeolite_sod_cage"], 3)
+
+        # 4th slot in `zeolite_sod_cage` across the two schemas must raise diversity cap ValueError!
+        with self.assertRaisesRegex(ValueError, "diversity cap exceeded"):
+            VW.verify_so3_ewald_carry_pair(so3_wd, topology_tally=shared_tally)
+
+        # Shallow R_c / d_NN < 2.2 on qualifying so3_ewald_carry_pair must fail
+        shallow_so3 = copy.deepcopy(so3_wd)
+        shallow_so3["blind_r2"] = 36  # 36 / 8 = 4.5 < 4.84
+        with self.assertRaisesRegex(ValueError, "horizon ratio too shallow"):
+            VW.verify_so3_ewald_carry_pair(shallow_so3)
+
+
+    def test_33_community_iza_cha_rhombohedral_loewenstein_slot3_verifies(self):
+        from collections import deque
+        p = ROOT / "certs/community/iza_cha_rhombohedral_loewenstein.cert.json"
+        self.assertTrue(p.is_file())
+        res = VW.verify_file(p)["result"]["pairs_verified"][0]
+        self.assertEqual(res["species"], ["Al", "Si"])
+        self.assertEqual(res["blind_d2"], "80")
+        self.assertGreater(Fraction(res["rc_over_dnn_sq"]), Fraction(8, 1))
+        # Verify the underlying 4-regular T-T framework has exact IZA CHA coordination shells (4, 9, 17, 29, 45, 64)
+        raw = json.loads(p.read_text(encoding="utf-8"))["pairs"][0]["crystal_a"]
+        G = [[VW.q_from(x) for x in r] for r in raw["gram_matrix"]]
+        pts, _sp = VW._parse_crystal_sites_and_species(raw)
+        sx, sy, sz = VW._validate_gram_and_spans(G, pts, Fraction(12, 1))
+        (m00, m11, m22, m01_2, m02_2, m12_2), p_int, dp, scale_den = VW._scale_gram_and_pts_int(G, pts)
+        cut_int = 12 * scale_den
+        nbrs = [[] for _ in range(len(pts))]
+        for i in range(len(pts)):
+            pi0, pi1, pi2 = p_int[i]
+            for dx in range(-sx, sx + 1):
+                ox = dx * dp
+                for dy in range(-sy, sy + 1):
+                    oy = dy * dp
+                    for dz in range(-sz, sz + 1):
+                        oz = dz * dp
+                        for j in range(len(pts)):
+                            if i == j and dx == 0 and dy == 0 and dz == 0:
+                                continue
+                            v0, v1, v2 = p_int[j][0] + ox - pi0, p_int[j][1] + oy - pi1, p_int[j][2] + oz - pi2
+                            d2i = m00 * v0 * v0 + m11 * v1 * v1 + m22 * v2 * v2 + m01_2 * v0 * v1 + m02_2 * v0 * v2 + m12_2 * v1 * v2
+                            if d2i <= cut_int:
+                                nbrs[i].append((j, dx, dy, dz))
+            self.assertEqual(len(nbrs[i]), 4)
+        q = deque([(0, 0, 0, 0)])
+        dm = {(0, 0, 0, 0): 0}
+        sh = [0] * 7
+        while q:
+            u, cx, cy, cz = q.popleft()
+            d = dm[(u, cx, cy, cz)]
+            sh[d] += 1
+            if d < 6:
+                for w, dx, dy, dz in nbrs[u]:
+                    nxt = (w, cx + dx, cy + dy, cz + dz)
+                    if nxt not in dm:
+                        dm[nxt] = d + 1
+                        q.append(nxt)
+        self.assertEqual(tuple(sh[1:]), (4, 9, 17, 29, 45, 64))
+
+
+    def test_35_community_iza_sod_so3_ewald_slot4_unlocks_4_crystal_families(self):
+        from collections import Counter, deque
+        p = ROOT / "certs/community/iza_sod_so3_ewald_loewenstein.cert.json"
+        res = VW.verify_file(p)["result"]
+        self.assertEqual(res["n_atoms"], 156)
+        self.assertEqual(res["blind_r2"], 49)
+        self.assertEqual(res["break_r2"], 50)
+        self.assertEqual(res["min_blind_A_certified"], "777/50")
+        self.assertEqual(res["delta_carry_var"], "64/13")
+        self.assertGreaterEqual(int(res["k0_slab_term_meV"]), 80)
+        self.assertTrue(res["qualifies_white_dozen"])
+        self.assertEqual(res["topology_family"], "zeolite_sod_cage")
+        self.assertEqual(res["rc_over_dnn_sq"], "49/2")
+
+        # Verify the 156-site framework is 4-regular at r^2=2 with exact IZA SOD shells (4, 10, 20, 34, 52, 74)
+        raw = json.loads(p.read_text(encoding="utf-8"))
+        Lx, Ly, Lz = raw["box_grid"]
+        coords = [(int(r[2]), int(r[3]), int(r[4])) for r in raw["crystal_a"]["atoms"]]
+        cset = set(coords)
+        self.assertEqual(len(cset), 156)
+        steps = [
+            (dx, dy, dz)
+            for dx in (-1, 0, 1)
+            for dy in (-1, 0, 1)
+            for dz in (-1, 0, 1)
+            if dx * dx + dy * dy + dz * dz == 2
+        ]
+        for x, y, z in coords:
+            deg = sum(1 for dx, dy, dz in steps if ((x + dx) % Lx, (y + dy) % Ly, (z + dz) % Lz) in cset)
+            self.assertEqual(deg, 4)
+
+        start = coords[0]
+        q = deque([start])
+        dist = {start: 0}
+        sh = [0] * 7
+        while q:
+            u = q.popleft()
+            d = dist[u]
+            sh[d] += 1
+            if d < 6:
+                for dx, dy, dz in steps:
+                    w = (u[0] + dx, u[1] + dy, u[2] + dz)
+                    if (w[0] % Lx, w[1] % Ly, w[2] % Lz) in cset and w not in dist:
+                        dist[w] = d + 1
+                        q.append(w)
+        self.assertEqual(tuple(sh[1:]), (4, 10, 20, 34, 52, 74))
+
+        # Verify Day-1 Slot #1 (hex_tetrahedral_polytype) + Slots #2-#4 tally 4 distinct 3D crystal families
+        c05 = VW.verify_file(ROOT / "certs/car05_blind_crystal_seed.cert.json")["result"]["pairs_verified"]
+        slot1 = [ item for item in c05 if item["id"] == "tetra_4H_vs_8H2_7p28A_blind" ][0]
+        self.assertGreaterEqual(Fraction(slot1["rc_over_dnn_sq"]), Fraction(121, 25))
+
+        tally = Counter({"hex_tetrahedral_polytype": 1})
+        for rel in (
+            "certs/community/tetragonal_m4_screw_vs_glide.cert.json",
+            "certs/community/iza_cha_rhombohedral_loewenstein.cert.json",
+            "certs/community/iza_sod_so3_ewald_loewenstein.cert.json",
+        ):
+            VW.verify_file(ROOT / rel, topology_tally=tally)
+        self.assertEqual(
+            dict(tally),
+            {
+                "hex_tetrahedral_polytype": 1,
+                "tetragonal_screw_framework": 1,
+                "zeolite_cha_cage": 1,
+                "zeolite_sod_cage": 1,
+            },
+        )
+
+    def test_36_rejects_raw_json_float_and_nonfinite_tokens(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            bad_float = Path(td) / "forged_float.cert.json"
+            bad_float.write_text(
+                '{"kind": "pesp_farkas_dual", "period_T": 60.0, "n_events": 2, '
+                '"arcs": [[0, 0, 1, 10, 50, 1]], "cycle_cuts": [], "claimed_lower_bound": "0"}',
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                VW.verify_file(bad_float)
+
+            bad_coord = Path(td) / "forged_coord_trunc.cert.json"
+            bad_coord.write_text(
+                '{"kind": "so3_ewald_carry_pair", "box_grid": [4, 4, 8], "grid_scale_angstrom": "2", '
+                '"tt_bond_r2": 4, "blind_r2": 4.75, "break_r2": 16, "claimed_min_blind_angstrom": "4", '
+                '"n_layers": 2, "layer_height_grid": 4, "layer_charge_quantum": "1", '
+                '"claimed_delta_carry_variance": "0", "reference_dopant_count": 2, '
+                '"crystal_a": {"atoms": [["X", "1", 0, 0, 1.75], ["Y", "-1", 0, 0, 5]]}, '
+                '"crystal_b": {"atoms": [["X", "1", 0, 0, 1], ["Y", "-1", 0, 0, 5]]}}',
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                VW.verify_file(bad_coord)
+
+    def test_37_rejects_pythagorean_3_4_5_so3_rotated_self_crystal(self):
+        # Rotate a [25, 25, 25] crystal around the x-axis by exact 3-4-5 SO(3) \ O_h^+ rotation:
+        #   (x, y, z) -> (x, (3y - 4z)/5, (4y + 3z)/5) on multiples of 5 in (y, z).
+        # At blind_r2 = 16, only the x-axis neighbor (3, 0, 0) (r^2=9) is visible, fixed by Q_x.
+        # At break_r2 = 25, (0, 0, 5) rotates to (0, -4, 3): cubic O_h^+ thinks they split,
+        # and z-axis carry variance jumps from >0 to a different value, but continuous SO(3) sees exact isometry!
+        atoms_a = [
+            ["X", "10", 0, 0, 0],
+            ["A", "0", 3, 0, 0],
+            ["Y", "-10", 0, 0, 5],
+        ]
+        atoms_b = [
+            ["X", "10", 0, 0, 0],
+            ["A", "0", 3, 0, 0],
+            ["Y", "-10", 0, 21, 3],  # (0, -4, 3) mod 25
+        ]
+        sp_map = {"A": 0, "X": 1, "Y": 2}
+        balls_a = VW._extract_balls_grid(atoms_a, (25, 25, 25), 25, sp_map)
+        balls_b = VW._extract_balls_grid(atoms_b, (25, 25, 25), 25, sp_map)
+        # Confirm 24-rotation cubic digest WOULD have been fooled into thinking break_r2=25 splits:
+        self.assertNotEqual(VW._so3_ball_multiset_digest(balls_a, 25), VW._so3_ball_multiset_digest(balls_b, 25))
+        # Continuous SO(3) canonicalizer recognizes exact 3D Euclidean congruence at r^2=25:
+        self.assertEqual(
+            VW._so3_continuous_ball_multiset_digest(balls_a, 25),
+            VW._so3_continuous_ball_multiset_digest(balls_b, 25),
+        )
+        var_a = VW._carry_prefix_variance(atoms_a, 25, 1, Fraction(1, 1))
+        var_b = VW._carry_prefix_variance(atoms_b, 25, 1, Fraction(1, 1))
+        forged_cert = {
+            "kind": "so3_ewald_carry_pair",
+            "box_grid": [25, 25, 25],
+            "grid_scale_angstrom": "1",
+            "tt_bond_r2": 9,
+            "blind_r2": 16,
+            "break_r2": 25,
+            "claimed_min_blind_angstrom": "4",
+            "n_layers": 25,
+            "layer_height_grid": 1,
+            "layer_charge_quantum": "1",
+            "claimed_delta_carry_variance": str(var_b - var_a),
+            "dielectric_screening_eps_r": "4",
+            "reference_dopant_count": 1,
+            "min_screened_meV_per_dopant": "25",
+            "crystal_a": {"atoms": atoms_a},
+            "crystal_b": {"atoms": atoms_b},
+        }
+        with self.assertRaises(ValueError) as ctx:
+            VW.verify_so3_ewald_carry_pair(forged_cert)
+        self.assertIn("continuous SO(3)", str(ctx.exception))
+
+    def test_38_rejects_self_waived_ewald_thresholds_and_axis_relabeled_dipole(self):
+        # Start from valid _selftest_so3_schema payload and attempt to self-waive eps_r, min_meV, or n_ref
+        seq_a = (0, 1, 1, 0, 1, 0, 1, 0)
+        seq_b = (0, 1, 1, 0, 1, 0, 0, 1)
+
+        def make_toy(seq):
+            atoms = []
+            for k, b in enumerate(seq):
+                z0 = 4 * k
+                atoms.append(["X" if b == 0 else "Y", "1" if b == 0 else "-1", 0, 0, z0 + 2])
+                atoms.append(["O", "0", 2, 2, z0 + 2])
+            return {"atoms": atoms}
+
+        base = {
+            "kind": "so3_ewald_carry_pair",
+            "box_grid": [4, 4, 32],
+            "grid_scale_angstrom": "2",
+            "tt_bond_r2": 4,
+            "forbid_homoatomic_tt_species": ["X", "Y"],
+            "blind_r2": 16,
+            "break_r2": 64,
+            "claimed_min_blind_angstrom": "8",
+            "n_layers": 8,
+            "layer_height_grid": 4,
+            "layer_charge_quantum": "1",
+            "claimed_delta_carry_variance": "1/2",
+            "dielectric_screening_eps_r": "4",
+            "reference_dopant_count": 8,
+            "min_screened_meV_per_dopant": "25",
+            "crystal_a": make_toy(seq_a),
+            "crystal_b": make_toy(seq_b),
+        }
+        self.assertEqual(int(VW.verify_so3_ewald_carry_pair(base)["k0_slab_term_meV"]), 176)
+
+        bad_eps = dict(base, dielectric_screening_eps_r="1/100")
+        with self.assertRaises(ValueError):
+            VW.verify_so3_ewald_carry_pair(bad_eps)
+
+        bad_floor = dict(base, min_screened_meV_per_dopant="0")
+        with self.assertRaises(ValueError):
+            VW.verify_so3_ewald_carry_pair(bad_floor)
+
+        bad_ref = dict(base, reference_dopant_count=1)
+        with self.assertRaises(ValueError):
+            VW.verify_so3_ewald_carry_pair(bad_ref)
+
+        # Verify 3-axis k0 dipole energy is strictly invariant under x <-> z axis permutation on a cubic box
+        pi_lo = Fraction(3141592653, 1000000000)
+        ke_lo = Fraction(14399645, 1000000)
+        cubic_a = make_toy(seq_a)["atoms"]
+        cubic_perm = [[r[0], r[1], r[4], r[3], r[2]] for r in cubic_a]
+        s_orig = VW._k0_unit_plane_sorted_spectrum_eV(cubic_a, (32, 32, 32), Fraction(2, 1), pi_lo, ke_lo)
+        s_perm = VW._k0_unit_plane_sorted_spectrum_eV(cubic_perm, (32, 32, 32), Fraction(2, 1), pi_lo, ke_lo)
+        self.assertEqual(s_orig, s_perm)
+
+    def test_39_adaptive_central_value_enclosures_m78_m284_m500(self):
+        for m_val in (78, 284, 500):
+            lo, hi = VW._eval_skew_ray_int128(3, m_val, 1, 0)[0]
+            self.assertGreater(lo, Fraction(0, 1), f"Positivity lost at m={m_val}")
+            self.assertLessEqual(hi - lo, Fraction(1, 1000000000), f"Width > 1e-9 at m={m_val}")
+
+    def test_40_pesplib_bl1_faust_primal_and_all_13_day3_certs_pass_across_6_crystal_families(self):
+        self.assertEqual(VW.OFFICIAL_PESPLIB_2026["BL1"], (2688, 7985, 6133852, 3668148))
+        tally = Counter()
+        targets = sorted((ROOT / "certs").glob("*.cert.json")) + sorted((ROOT / "certs/community").glob("*.cert.json"))
+        self.assertEqual(len(targets), 13)
+        for p in targets:
+            VW.verify_file(p, topology_tally=tally)
+        # 5 community White Dozen families + immutable Day-1 car05 seed (hex_tetrahedral_polytype) = 6 distinct families
+        self.assertEqual(
+            dict(tally),
+            {
+                "tetragonal_screw_framework": 1,
+                "zeolite_cha_cage": 1,
+                "zeolite_sod_cage": 1,
+                "cubic_spinel_octa": 1,
+                "trigonal_silica_net": 1,
+            },
+        )
+
+    def test_41_slot09_quartz_polytypes_and_followup_vacuity_and_mod1_guards(self):
+        p9 = ROOT / "certs/community/trigonal_quartz_layers_hz_vs_hhhzzz.cert.json"
+        r9 = VW.verify_file(p9)["result"]["pairs_verified"][0]
+        self.assertEqual(r9["id"], "trigonal_quartz_layers_HZ_vs_HHHZZZ")
+        self.assertEqual(r9["rc_over_dnn_sq"], "117/23")
+
+        with self.assertRaisesRegex(ValueError, r"modulo Z\^3"):
+            VW._parse_crystal_sites_and_species({"sites": [["0", "0", "1/4"], ["0", "0", "17/4"]]})
+
+        for bad_lo in ("0", "1/" + ("0" * 200)):
+            vac_lo = "0" if bad_lo == "0" else ("1/1" + ("0" * 200))
+            vac_cert = {
+                "kind": "syracuse_wedge_rational",
+                "q3_n1_cyclotomic": {"a": -1, "b": 1, "den": 3},
+                "q3_n1_M1_squared": "1/3",
+                "certified_crossovers": [],
+                "central_value_enclosures": [{"q": 3, "m": 100, "xi": 1, "enclosure": [vac_lo, "1/1000000000"]}],
+            }
+            with self.assertRaises(ValueError):
+                VW.verify_syracuse_wedge_rational(vac_cert)
+
+    def test_42_slot07_spinel_exchange_twins_and_bond_species_loop_subgraph(self):
+        p7 = ROOT / "certs/community/cubic_spinel_rods_vs_crankshafts.cert.json"
+        r7 = VW.verify_file(p7)["result"]["pairs_verified"][0]
+        self.assertEqual(r7["id"], "cubic_spinel_exchange_twins_rods_vs_crankshafts")
+        self.assertEqual(r7["blind_d2"], "256")
+        self.assertEqual(r7["rc_over_dnn_sq"], "32")
+        self.assertEqual(r7["separator"], "nb_4_loops_per_site:0!=4")
+
+        # Verify `bond_species` subgraph restriction on the full 32-site Mg+Ti exchange-twin union:
+        # Crystal 1 has Ti on sites_A and Mg on sites_B; Crystal 2 swaps Ti <-> Mg across the exact same 32 sites!
+        raw7 = VW._strict_json_loads(p7.read_text(encoding="utf-8"))
+        sites_a = raw7["pairs"][0]["crystal_a"]["sites"]
+        sites_b = raw7["pairs"][0]["crystal_b"]["sites"]
+        gram = raw7["pairs"][0]["crystal_a"]["gram_matrix"]
+        labelled = {
+            "kind": "blind_crystal_pair",
+            "pairs": [{
+                "id": "cubic_spinel_32site_Mg_Ti_exchange_twins",
+                "qualifies_white_dozen": True,
+                "physical_scale_angstrom": "211/200",
+                "topology_family": "cubic_spinel_octa",
+                "blind_cutoff_d2": "64",
+                "wl_rounds": 4,
+                "require_wl_blind": True,
+                "separator": {
+                    "kind": "nb_loop_per_site",
+                    "bond_d2": "24",
+                    "loop_len": 4,
+                    "bond_species": ["Ti", "Ti"],
+                },
+                "crystal_a": {"gram_matrix": gram, "sites": sites_a + sites_b, "species": ["Ti"] * 16 + ["Mg"] * 16},
+                "crystal_b": {"gram_matrix": gram, "sites": sites_a + sites_b, "species": ["Mg"] * 16 + ["Ti"] * 16},
+            }],
+        }
+        rlab = VW.verify_blind_crystal_pair(labelled)["pairs_verified"][0]
+        self.assertEqual(rlab["separator"], "nb_4_species_loops:split_verified")
+        self.assertEqual(rlab["species"], ["Mg", "Ti"])
+
+        # Invalid `bond_species` (absent species) must raise ValueError
+        bad_bsp = copy.deepcopy(labelled)
+        bad_bsp["pairs"][0]["separator"]["bond_species"] = ["Zr"]
+        with self.assertRaises(ValueError):
+            VW.verify_blind_crystal_pair(bad_bsp)
+
+    def test_43_so3_continuous_ball_multi_species_shell_rotation_invariance(self):
+        # Regression test: when two distinct species (X and Y) share the exact same squared distance
+        # r^2 = 75 (5^2 * 3) across interleaved octants, coordinate-sorted neighbor lists interleave
+        # sid_j = 1 and sid_j = 2. Verify continuous SO(3) canonical hash is invariant under all 24
+        # proper cubic rotations AND under non-cubic 3-4-5 proper SO(3) rotations (det = +1).
+        base_vecs = [
+            ("X", (5, 5, 5)),
+            ("Y", (5, -5, -5)),
+            ("X", (-5, 5, -5)),
+            ("Y", (-5, -5, 5)),
+            ("Z", (5, 0, 0)),
+        ]
+        sp_map = {"C": 0, "X": 1, "Y": 2, "Z": 3}
+
+        def make_ball(rot_fn):
+            nbrs = []
+            for sp, (vx, vy, vz) in base_vecs:
+                rx, ry, rz = rot_fn(vx, vy, vz)
+                r2 = rx * rx + ry * ry + rz * rz
+                nbrs.append((r2, rx, ry, rz, sp_map[sp]))
+            nbrs.sort()
+            return VW._so3_continuous_ball_canonical_hash(0, nbrs)
+
+        h_id = make_ball(lambda x, y, z: (x, y, z))
+        for p0, p1, p2, s0, s1, s2 in VW.SO3_CUBIC_24:
+            h_cub = make_ball(lambda x, y, z, p0=p0, p1=p1, p2=p2, s0=s0, s1=s1, s2=s2: (
+                s0 * (x, y, z)[p0],
+                s1 * (x, y, z)[p1],
+                s2 * (x, y, z)[p2],
+            ))
+            self.assertEqual(h_id, h_cub)
+        # Non-cubic 3-4-5 proper rotation around z: (x, y, z) -> ((3x - 4y)//5, (4x + 3y)//5, z)
+        h_345 = make_ball(lambda x, y, z: ((3 * x - 4 * y) // 5, (4 * x + 3 * y) // 5, z))
+        self.assertEqual(h_id, h_345)
 
 
 if __name__ == "__main__":

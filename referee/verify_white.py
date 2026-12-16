@@ -8,7 +8,7 @@ SUPERSTITION ENFORCED AS CODE (Gate 0):
   exclusively over unbounded `int` and `fractions.Fraction`.
 
 Supported `.cert.json` kinds:
-  1. `pesp_farkas_dual`        — Exact modulo-T Odijk cycle cuts, general Chvatal-Gomory /
+  1. `pesp_farkas_dual`        — Exact modulo-T Nachtigall change-cycle / Odijk cuts, Chvatal-Gomory /
                                  Nemhauser-Wolsey MIR cut DAGs, official 22-instance PESPlib
                                  topology pinning, and primal timetable verification (`T=60`).
   2. `syracuse_wedge_rational` — Exact `Q(zeta_3)` cyclotomic norms, 128-bit Machin-pi live
@@ -58,7 +58,7 @@ OFFICIAL_PESPLIB_2026 = {
     "R4L2": (5048, 10735, 46062018, 26368200),
     "R4L3": (6368, 13238, 43245224, 22701400),
     "R4L4": (8384, 17754, 35799285, 17961400),
-    "BL1": (2688, 7985, 6134104, 3668148),
+    "BL1": (2688, 7985, 6133852, 3668148),  # Primal updated to 6,133,852 (Faust, Dec 7, 2026)
     "BL2": (2606, 7485, 6282830, 3943811),
     "BL3": (3044, 9308, 6337431, 3571976),
     "BL4": (3816, 13499, 5775151, 3131491),
@@ -122,6 +122,8 @@ MAX_SYRACUSE_EXHAUSTIVE_N = 9
 MAX_CENTRAL_M = 600
 MAX_PREFIX_N = 400
 MAX_PREFIX_NODES = 100000
+MAX_MARKOV_RING_M0 = 14
+MAX_SPARSE_ORBIT_TIERS = 4
 MAX_CRYSTAL_SITES = 512
 MAX_WL_ROUNDS = 8
 MAX_SO3_ATOMS = 2000
@@ -139,6 +141,18 @@ def _as_bounded_int(val, label: str = "int") -> int:
     if iv.bit_length() > MAX_INT_BITS:
         raise ValueError(f"Integer bit-length {iv.bit_length()} exceeds {MAX_INT_BITS} limit on {label}")
     return iv
+
+
+def _reject_json_decimal_token(tok: str):
+    raise ValueError(f"Raw decimal/scientific or non-finite JSON token forbidden in `.cert.json`: {tok!r}")
+
+
+def _strict_json_loads(text: str):
+    return json.loads(
+        text,
+        parse_float=_reject_json_decimal_token,
+        parse_constant=_reject_json_decimal_token,
+    )
 
 
 def q_from(val) -> Fraction:
@@ -270,7 +284,7 @@ def _verify_kirchhoff_cycle(n_events: int, arcs: dict, signed_arcs: list, cid: s
     pos_arcs, neg_arcs = [], []
     seen = set()
     for aid_raw, sgn_raw in signed_arcs:
-        aid, sgn = int(aid_raw), int(sgn_raw)
+        aid, sgn = _as_bounded_int(aid_raw, "cycle_arc_id"), _as_bounded_int(sgn_raw, "cycle_arc_sign")
         if sgn not in (1, -1) or aid not in arcs or aid in seen:
             raise ValueError(f"Invalid signed arc {(aid, sgn)} in cycle `{cid}`")
         seen.add(aid)
@@ -312,6 +326,7 @@ def verify_pesp_farkas_dual(cert: dict) -> dict:
     dual_lhs_by_arc = {aid: Fraction(0, 1) for aid in arcs}
     dual_bound = Fraction(0, 1)
 
+    # Modulo-T Nachtigall (1996) change-cycle slack inequalities (Odijk 1996 cycle periodicity):
     for cut in cert.get("cycle_cuts", []):
         lam = q_from(cut["multiplier"])
         if lam < 0:
@@ -330,7 +345,7 @@ def verify_pesp_farkas_dual(cert: dict) -> dict:
         dual_bound += lam * rhs
 
     for aid_str, mu_raw in cert.get("upper_multipliers", {}).items():
-        aid = int(aid_str)
+        aid = _as_bounded_int(aid_str, "upper_multiplier_arc_id")
         mu = q_from(mu_raw)
         if mu < 0:
             raise ValueError("Upper-bound Farkas multiplier must be >= 0")
@@ -557,10 +572,11 @@ def _cexp_disk128(num: int, den: int) -> tuple:
 def _disk_abs_interval(disk: tuple) -> tuple:
     zx, zy, zr = disk
     m2 = zx * zx + zy * zy
-    ml = _isqrt_floor(m2) - zr
+    rf = _isqrt_floor(m2)
+    ml = rf - zr
     if ml < 0:
         ml = 0
-    mh = _isqrt_ceil(m2) + zr
+    mh = (rf if rf * rf == m2 else (rf + 1)) + zr
     return ml, mh
 
 
@@ -575,117 +591,1012 @@ def _cdisk_half_step(acc: tuple, phase_disk: tuple, prev_disk: tuple) -> tuple:
     return (ax + rx) >> 1, (ay + ry) >> 1, ((ar + rr + 1) >> 1) + 2
 
 
-def _eval_skew_ray_int128(q: int, m: int, eta: int, max_back: int = 0) -> list:
-    if q < 3 or q % 2 == 0 or m < 1:
-        raise ValueError(f"Invalid skew-ray parameters q={q}, m={m}")
-    r_burn = 2 * m + 160
+def _euclid_gcd(a: int, b: int) -> int:
+    a = -a if a < 0 else a
+    b = -b if b < 0 else b
+    while b:
+        a, b = b, a % b
+    return a
+
+
+def _cexp_top160_disk128(num: int, den: int) -> tuple:
+    """Fast 160-bit top-limb SO(2) disk enclosure of exp(2*pi*i*num/den) for arbitrary-precision den.
+
+    When den >= 2^176, shifting both num and den right by sh = bit_length(den) - 168 leaves
+    den_top >= 2^167, bounding |num/den - num_top/den_top| <= 2 / 2^167 = 2^-166, which changes
+    exp(2*pi*i*theta) by <= 2*pi*2^-166 < 1 ULP of 2^-128 (conservatively collared by +6 ULPs).
+    """
+    if den < (1 << 176):
+        return _cexp_disk128(num, den)
+    num %= den
+    if num == 0:
+        return ONE_128, 0, 0
+    sh = den.bit_length() - 168
+    cx, cy, cr = _cexp_disk128(num >> sh, den >> sh)
+    return cx, cy, cr + 6
+
+
+def _machin_pi_bits(bits: int) -> tuple:
+    guard = 24
+    s_hi = 1 << (bits + guard)
+    terms5 = (bits + guard) // 4 + 6
+    terms239 = (bits + guard) // 15 + 4
+
+    def _atan_inv(m_val: int, terms: int) -> tuple:
+        m2, p, lo_a, hi_a = m_val * m_val, s_hi // m_val, 0, 0
+        for k in range(terms):
+            d = 2 * k + 1
+            if k % 2 == 0:
+                lo_a += p // d
+                hi_a += (p + d) // d
+            else:
+                lo_a -= (p + d) // d
+                hi_a -= p // d
+            p //= m2
+        return lo_a - p - 2, hi_a + p + 2
+
+    a5_l, a5_h = _atan_inv(5, terms5)
+    a239_l, a239_h = _atan_inv(239, terms239)
+    return ((16 * a5_l - 4 * a239_h) >> guard) - 2, ((16 * a5_h - 4 * a239_l) >> guard) + 2
+
+
+def _eval_skew_ray_scaled(q: int, m: int, eta: int, max_back: int, bits: int, r_burn: int) -> list:
+    one = 1 << bits
+    one_m1 = one - 1
+    pi_lo, pi_hi = _machin_pi_bits(bits)
+    k_mac = bits // 6 + 14
+    ulp_collar = k_mac * (k_mac + 2) * 2 + 128
+    top_keep = bits + 40
+
+    def _cexp_scaled(num: int, den: int) -> tuple:
+        if den >= (1 << (top_keep + 8)):
+            num %= den
+            if num == 0:
+                return one, 0, 0
+            sh = den.bit_length() - top_keep
+            cx, cy, cr = _cexp_scaled(num >> sh, den >> sh)
+            return cx, cy, cr + 16
+        num %= den
+        if num == 0:
+            return one, 0, 0
+        q_quad, rem4 = divmod(4 * num, den)
+        swap_sc = (2 * rem4 > den)
+        rem_oct = (den - rem4) if swap_sc else rem4
+        th_lo = (pi_lo * rem_oct) // (2 * den)
+        th_hi = (pi_hi * rem_oct + 2 * den - 1) // (2 * den)
+        th_mid = (th_lo + th_hi) >> 1
+        th_rad = ((th_hi - th_lo + 1) >> 1) + 1
+        th2 = (th_mid * th_mid) >> bits
+        c_val, s_val, tc, ts = one, th_mid, one, th_mid
+        for k in range(1, k_mac):
+            tc = ((tc * th2) // ((2 * k - 1) * (2 * k))) >> bits
+            ts = ((ts * th2) // ((2 * k) * (2 * k + 1))) >> bits
+            c_val = (c_val - tc) if (k & 1) else (c_val + tc)
+            s_val = (s_val - ts) if (k & 1) else (s_val + ts)
+        rad = tc + ts + (th_rad << 1) + ulp_collar
+        if swap_sc:
+            c_val, s_val = s_val, c_val
+        if q_quad == 0:
+            return c_val, s_val, rad
+        if q_quad == 1:
+            return -s_val, c_val, rad
+        if q_quad == 2:
+            return -c_val, -s_val, rad
+        return s_val, -c_val, rad
+
     L = r_burn + max_back + 1
-    prev = [(ONE_128, 0, 0)] * L
-    unit_disk = (0, 0, ONE_128)
+    px_arr = [one] * L
+    py_arr = [0] * L
+    pr_arr = [0] * L
     qt = 1
     for _t in range(1, m + 1):
         qt *= q
         eta_t = eta % qt
         inv2 = (qt + 1) >> 1
         x = (eta_t * pow(inv2, L - 1, qt)) % qt
-        curr = [unit_disk] * L
-        acc = unit_disk
-        ph = (ONE_128, 0, 0)
+        cx_arr = [0] * L
+        cy_arr = [0] * L
+        cr_arr = [one] * L
+        ax, ay, ar = 0, 0, one
+        wx, wy, wr = one, 0, 0
         for j in range(L - 1):
             if (j & 31) == 0:
-                ph = _cexp_disk128(x, qt)
+                wx, wy, wr = _cexp_scaled(x, qt)
             else:
-                wx, wy, wr = ph
-                ph = (
-                    (wx * wx - wy * wy) >> BITS_128,
-                    ((wx * wy) << 1) >> BITS_128,
-                    (wr << 1) + ((wr * wr + ONE_128 - 1) >> BITS_128) + 4,
-                )
-            acc = _cdisk_half_step(acc, ph, prev[j])
-            curr[j + 1] = acc
+                nwx = (wx * wx - wy * wy) >> bits
+                nwy = ((wx * wy) << 1) >> bits
+                wr = (wr << 1) + ((wr * wr + one_m1) >> bits) + 4
+                wx, wy = nwx, nwy
+            px, py, pr = px_arr[j], py_arr[j], pr_arr[j]
+            rx = (wx * px - wy * py) >> bits
+            ry = (wx * py + wy * px) >> bits
+            abx = -px if px < 0 else px
+            aby = -py if py < 0 else py
+            rr = pr + wr * ((abx + aby + one_m1) >> bits) + 3
+            ax = (ax + rx) >> 1
+            ay = (ay + ry) >> 1
+            ar = ((ar + rr + 1) >> 1) + 2
+            j1 = j + 1
+            cx_arr[j1], cy_arr[j1], cr_arr[j1] = ax, ay, ar
             x <<= 1
             if x >= qt:
                 x -= qt
-        prev = curr
+        px_arr, py_arr, pr_arr = cx_arr, cy_arr, cr_arr
+
     out = []
     for a in range(max_back + 1):
-        ml, mh = _disk_abs_interval(prev[L - 1 - a])
-        out.append((Fraction(ml, ONE_128), Fraction(mh, ONE_128)))
+        idx = L - 1 - a
+        ml, mh = _disk_abs_interval((px_arr[idx], py_arr[idx], pr_arr[idx]))
+        out.append((Fraction(ml, one), Fraction(mh, one)))
+    return out
+
+
+def _negbin_burn_for(m: int, target_bits: int) -> int:
+    """Smallest integer j >= 2*m with sum_{i < m} C(j, i) * 2^target_bits <= 2^j (pure int)."""
+    def _tail_ok(j_val: int) -> bool:
+        c_val = 1
+        s_val = 1
+        for i in range(1, m):
+            c_val = (c_val * (j_val - i + 1)) // i
+            s_val += c_val
+        return (s_val << target_bits) <= (1 << j_val)
+
+    lo_j, hi_j = 2 * m, 2 * m + 64
+    while not _tail_ok(hi_j):
+        hi_j <<= 1
+    while lo_j < hi_j:
+        mid_j = (lo_j + hi_j) >> 1
+        if _tail_ok(mid_j):
+            hi_j = mid_j
+        else:
+            lo_j = mid_j + 1
+    return lo_j
+
+
+def _eval_skew_ray_int128(q: int, m: int, eta: int, max_back: int = 0) -> list:
+    if q < 3 or q % 2 == 0 or m < 1:
+        raise ValueError(f"Invalid skew-ray parameters q={q}, m={m}")
+    if m > 50:
+        bits_scaled = 2 * m + 128
+        burn_scaled = _negbin_burn_for(m, m + 128)
+        return _eval_skew_ray_scaled(q, m, eta, max_back, bits=bits_scaled, r_burn=burn_scaled)
+    b128 = BITS_128
+    one128 = ONE_128
+    one_m1 = one128 - 1
+    r_burn = 2 * m + 160
+    L = r_burn + max_back + 1
+    px_arr = [one128] * L
+    py_arr = [0] * L
+    pr_arr = [0] * L
+    qt = 1
+    for _t in range(1, m + 1):
+        qt *= q
+        eta_t = eta % qt
+        inv2 = (qt + 1) >> 1
+        x = (eta_t * pow(inv2, L - 1, qt)) % qt
+        cx_arr = [0] * L
+        cy_arr = [0] * L
+        cr_arr = [one128] * L
+        ax = 0
+        ay = 0
+        ar = one128
+        wx = one128
+        wy = 0
+        wr = 0
+        for j in range(L - 1):
+            if (j & 31) == 0:
+                wx, wy, wr = _cexp_top160_disk128(x, qt)
+            else:
+                nwx = (wx * wx - wy * wy) >> b128
+                nwy = ((wx * wy) << 1) >> b128
+                wr = (wr << 1) + ((wr * wr + one_m1) >> b128) + 4
+                wx = nwx
+                wy = nwy
+            px = px_arr[j]
+            py = py_arr[j]
+            pr = pr_arr[j]
+            rx = (wx * px - wy * py) >> b128
+            ry = (wx * py + wy * px) >> b128
+            abx = -px if px < 0 else px
+            aby = -py if py < 0 else py
+            rr = pr + wr * ((abx + aby + one_m1) >> b128) + 3
+            ax = (ax + rx) >> 1
+            ay = (ay + ry) >> 1
+            ar = ((ar + rr + 1) >> 1) + 2
+            j1 = j + 1
+            cx_arr[j1] = ax
+            cy_arr[j1] = ay
+            cr_arr[j1] = ar
+            x <<= 1
+            if x >= qt:
+                x -= qt
+        px_arr = cx_arr
+        py_arr = cy_arr
+        pr_arr = cr_arr
+    out = []
+    for a in range(max_back + 1):
+        idx = L - 1 - a
+        ml, mh = _disk_abs_interval((px_arr[idx], py_arr[idx], pr_arr[idx]))
+        out.append((Fraction(ml, one128), Fraction(mh, one128)))
     return out
 
 
 def _certify_wedge_int128_from_scratch(q: int, n_max: int, c_seed: int) -> dict:
     """Zero-wrapping SO(2) complex-disk evaluator certifying W_n(q, c_seed) for arbitrary n_max."""
+    b128 = BITS_128
+    one128 = ONE_128
+    one_m1 = one128 - 1
+    three_128 = 3 * one128
     r_burn = 2 * n_max + 180
     qn = q ** n_max
-    k_ray = 0
-    while c_seed * (1 << (k_ray + 1)) < qn:
-        k_ray += 1
+    k_ray = (qn - 1).bit_length() + 1
+    while k_ray > 0 and c_seed * (1 << k_ray) >= qn:
+        k_ray -= 1
     L = r_burn + k_ray + 1
-    prev = [(ONE_128, 0, 0)] * L
-    unit_disk = (0, 0, ONE_128)
+    px_arr = [one128] * L
+    py_arr = [0] * L
+    pr_arr = [0] * L
     out = {}
     qt = 1
     for t in range(1, n_max + 1):
         qt *= q
+        L_t = L - (n_max - t)
+        cx_arr = [0] * L_t
+        cy_arr = [0] * L_t
+        cr_arr = [one128] * L_t
+        ax = 0
+        ay = 0
+        ar = one128
+
+        # Exact small-angle plateau [r_burn, j_plat_hi): c_seed * 2^(r + 136) < qt => |exp(2*pi*i*x/qt) - 1| < 2^-128
+        kt = (qt - 1).bit_length() - c_seed.bit_length() - 137
+        while kt >= 0 and (c_seed << (kt + 137)) < qt:
+            kt += 1
+        j_plat_lo = r_burn
+        j_plat_hi = (r_burn + kt + 1) if kt >= 0 else r_burn
+        if j_plat_hi > L_t - 1:
+            j_plat_hi = L_t - 1
+
+        seg1_end = j_plat_lo if j_plat_lo < (L_t - 1) else (L_t - 1)
         x = (c_seed * pow((qt + 1) >> 1, r_burn, qt)) % qt
-        curr = [unit_disk] * L
-        acc = unit_disk
-        ph = (ONE_128, 0, 0)
-        for j in range(L - 1):
-            if (j & 31) == 0:
-                ph = _cexp_disk128(x, qt)
+        wx = one128
+        wy = 0
+        wr = 0
+        for j in range(0, seg1_end):
+            if (j & 63) == 0:
+                wx, wy, wr = _cexp_top160_disk128(x, qt)
             else:
-                wx, wy, wr = ph
-                ph = (
-                    (wx * wx - wy * wy) >> BITS_128,
-                    ((wx * wy) << 1) >> BITS_128,
-                    (wr << 1) + ((wr * wr + ONE_128 - 1) >> BITS_128) + 4,
-                )
-            acc = _cdisk_half_step(acc, ph, prev[j])
-            curr[j + 1] = acc
+                nwx = (wx * wx - wy * wy) >> b128
+                nwy = ((wx * wy) << 1) >> b128
+                wr = (wr << 1) + ((wr * wr + one_m1) >> b128) + 4
+                wx = nwx
+                wy = nwy
+            px = px_arr[j]
+            py = py_arr[j]
+            pr = pr_arr[j]
+            rx = (wx * px - wy * py) >> b128
+            ry = (wx * py + wy * px) >> b128
+            abx = -px if px < 0 else px
+            aby = -py if py < 0 else py
+            rr = pr + wr * ((abx + aby + one_m1) >> b128) + 3
+            ax = (ax + rx) >> 1
+            ay = (ay + ry) >> 1
+            ar = ((ar + rr + 1) >> 1) + 2
+            j1 = j + 1
+            cx_arr[j1] = ax
+            cy_arr[j1] = ay
+            cr_arr[j1] = ar
             x <<= 1
             if x >= qt:
                 x -= qt
-        prev = curr
+
+        if j_plat_hi > seg1_end:
+            for j in range(seg1_end, j_plat_hi):
+                px = px_arr[j]
+                py = py_arr[j]
+                pr = pr_arr[j]
+                abx = -px if px < 0 else px
+                aby = -py if py < 0 else py
+                p_l1 = 3 if (abx + aby <= three_128) else ((abx + aby + one_m1) >> b128)
+                ax = (ax + px) >> 1
+                ay = (ay + py) >> 1
+                ar = ((ar + pr + p_l1 + 4) >> 1) + 2
+                j1 = j + 1
+                cx_arr[j1] = ax
+                cy_arr[j1] = ay
+                cr_arr[j1] = ar
+            x = (c_seed << (j_plat_hi - r_burn)) % qt
+
+        for idx_tail, j in enumerate(range(j_plat_hi, L_t - 1)):
+            if (idx_tail & 63) == 0:
+                wx, wy, wr = _cexp_top160_disk128(x, qt)
+            else:
+                nwx = (wx * wx - wy * wy) >> b128
+                nwy = ((wx * wy) << 1) >> b128
+                wr = (wr << 1) + ((wr * wr + one_m1) >> b128) + 4
+                wx = nwx
+                wy = nwy
+            px = px_arr[j]
+            py = py_arr[j]
+            pr = pr_arr[j]
+            rx = (wx * px - wy * py) >> b128
+            ry = (wx * py + wy * px) >> b128
+            abx = -px if px < 0 else px
+            aby = -py if py < 0 else py
+            rr = pr + wr * ((abx + aby + one_m1) >> b128) + 3
+            ax = (ax + rx) >> 1
+            ay = (ay + ry) >> 1
+            ar = ((ar + rr + 1) >> 1) + 2
+            j1 = j + 1
+            cx_arr[j1] = ax
+            cy_arr[j1] = ay
+            cr_arr[j1] = ar
+            x <<= 1
+            if x >= qt:
+                x -= qt
+
+        px_arr = cx_arr
+        py_arr = cy_arr
+        pr_arr = cr_arr
         if t >= n_max - 1:
             w_lo = w_hi = 0
             r = 0
             while c_seed * (1 << r) < qt:
-                ml, mh = _disk_abs_interval(prev[r_burn + r])
+                idx = r_burn + r
+                ml, mh = _disk_abs_interval((px_arr[idx], py_arr[idx], pr_arr[idx]))
                 if ml > w_lo:
                     w_lo = ml
                 if mh > w_hi:
                     w_hi = mh
                 r += 1
-            out[t] = (Fraction(w_lo, ONE_128), Fraction(w_hi, ONE_128))
+            out[t] = (Fraction(w_lo, one128), Fraction(w_hi, one128))
     return out
 
 
-def _build_q3_rings_hi_int128(m_max: int) -> dict:
-    prev_ring = {0: (ONE_128, 0, 0)}
-    rings_hi = {}
+_Q3_FULL_RING_CACHE = {}
+
+
+def clear_q3_ring_cache() -> None:
+    """Clear memoized Base-3 128-bit complex-disk rings (for cold-start benchmarking & testing)."""
+    _Q3_FULL_RING_CACHE.clear()
+
+
+def _build_q3_full_disk_ring_int128(m_max: int) -> tuple:
+    """Build exact 128-bit complex-disk ring (rx, ry, rr) at depth m_max and mh rings for 1 <= t <= m_max.
+
+    Exploits 64-step phase doubling and Euler's primitive-root half-period 2^(3^(t-1)) == -1 (mod 3^t),
+    giving v_t(3^t - x) == conj(v_t(x)) identically with zero loss of 128-bit enclosure rigor.
+    """
+    if m_max in _Q3_FULL_RING_CACHE:
+        return _Q3_FULL_RING_CACHE[m_max]
+    b128 = BITS_128
+    one128 = ONE_128
+    one_m1 = one128 - 1
+    prev_x = [one128]
+    prev_y = [0]
+    prev_r = [0]
+    rings_mh = {}
     qt = 1
-    unit_disk = (0, 0, ONE_128)
     for t in range(1, m_max + 1):
         q_old = qt
         qt *= 3
-        curr_ring = {3 * eta: disk for eta, disk in prev_ring.items()}
-        phi = 2 * q_old
-        burn = 90
+        curr_x = [0] * qt
+        curr_y = [0] * qt
+        curr_r = [one128] * qt
+        for eta in range(q_old):
+            i3 = 3 * eta
+            curr_x[i3] = prev_x[eta]
+            curr_y[i3] = prev_y[eta]
+            curr_r[i3] = prev_r[eta]
+        burn = 96
         x = 1
-        acc = unit_disk
-        for step in range(burn + phi):
-            acc = _cdisk_half_step(acc, _cexp_disk128(x, qt), prev_ring[x % q_old])
+        ax = 0
+        ay = 0
+        ar = one128
+        wx = one128
+        wy = 0
+        wr = 0
+        for step in range(burn + q_old):
+            if (step & 63) == 0:
+                wx, wy, wr = _cexp_disk128(x, qt)
+            else:
+                nwx = (wx * wx - wy * wy) >> b128
+                nwy = ((wx * wy) << 1) >> b128
+                wr = (wr << 1) + ((wr * wr + one_m1) >> b128) + 4
+                wx = nwx
+                wy = nwy
+            sub = x % q_old
+            px = prev_x[sub]
+            py = prev_y[sub]
+            pr = prev_r[sub]
+            rx = (wx * px - wy * py) >> b128
+            ry = (wx * py + wy * px) >> b128
+            abx = -px if px < 0 else px
+            aby = -py if py < 0 else py
+            rr = pr + wr * ((abx + aby + one_m1) >> b128) + 3
+            ax = (ax + rx) >> 1
+            ay = (ay + ry) >> 1
+            ar = ((ar + rr + 1) >> 1) + 2
             nx = x << 1
             if nx >= qt:
                 nx -= qt
             if step >= burn:
-                curr_ring[nx] = acc
+                cn = qt - nx
+                curr_x[nx] = ax
+                curr_y[nx] = ay
+                curr_r[nx] = ar
+                curr_x[cn] = ax
+                curr_y[cn] = -ay
+                curr_r[cn] = ar
             x = nx
-        rings_hi[t] = {xi: Fraction(_disk_abs_interval(curr_ring[xi])[1], ONE_128) for xi in range(1, qt) if xi % 3 != 0}
-        prev_ring = curr_ring
-    return rings_hi
+        mh_arr = [0] * qt
+        half_qt = qt >> 1
+        for xi in range(1, half_qt + 1):
+            if xi % 3 != 0:
+                mh_val = _disk_abs_interval((curr_x[xi], curr_y[xi], curr_r[xi]))[1]
+                mh_arr[xi] = mh_val
+                mh_arr[qt - xi] = mh_val
+        rings_mh[t] = mh_arr
+        prev_x = curr_x
+        prev_y = curr_y
+        prev_r = curr_r
+    res = (rings_mh, prev_x, prev_y, prev_r)
+    if m_max in (11, 12):
+        _Q3_FULL_RING_CACHE[m_max] = res
+    return res
+
+
+_Q3_FULL_RING_CACHE = {}
+
+
+def clear_q3_ring_cache() -> None:
+    """Clear memoized Base-3 128-bit complex-disk rings (for cold-start benchmarking & testing)."""
+    _Q3_FULL_RING_CACHE.clear()
+
+
+def _build_q3_full_disk_ring_int128(m_max: int) -> tuple:
+    """Build exact 128-bit complex-disk ring (rx, ry, rr) at depth m_max and mh rings for 1 <= t <= m_max.
+
+    Exploits 64-step phase doubling and Euler's primitive-root half-period 2^(3^(t-1)) == -1 (mod 3^t),
+    giving v_t(3^t - x) == conj(v_t(x)) identically with zero loss of 128-bit enclosure rigor.
+    """
+    if m_max in _Q3_FULL_RING_CACHE:
+        return _Q3_FULL_RING_CACHE[m_max]
+    b128 = BITS_128
+    one128 = ONE_128
+    one_m1 = one128 - 1
+    prev_x = [one128]
+    prev_y = [0]
+    prev_r = [0]
+    rings_mh = {}
+    qt = 1
+    for t in range(1, m_max + 1):
+        q_old = qt
+        qt *= 3
+        curr_x = [0] * qt
+        curr_y = [0] * qt
+        curr_r = [one128] * qt
+        for eta in range(q_old):
+            i3 = 3 * eta
+            curr_x[i3] = prev_x[eta]
+            curr_y[i3] = prev_y[eta]
+            curr_r[i3] = prev_r[eta]
+        burn = 96
+        x = 1
+        ax = 0
+        ay = 0
+        ar = one128
+        wx = one128
+        wy = 0
+        wr = 0
+        for step in range(burn + q_old):
+            if (step & 63) == 0:
+                wx, wy, wr = _cexp_disk128(x, qt)
+            else:
+                nwx = (wx * wx - wy * wy) >> b128
+                nwy = ((wx * wy) << 1) >> b128
+                wr = (wr << 1) + ((wr * wr + one_m1) >> b128) + 4
+                wx = nwx
+                wy = nwy
+            sub = x % q_old
+            px = prev_x[sub]
+            py = prev_y[sub]
+            pr = prev_r[sub]
+            rx = (wx * px - wy * py) >> b128
+            ry = (wx * py + wy * px) >> b128
+            abx = -px if px < 0 else px
+            aby = -py if py < 0 else py
+            rr = pr + wr * ((abx + aby + one_m1) >> b128) + 3
+            ax = (ax + rx) >> 1
+            ay = (ay + ry) >> 1
+            ar = ((ar + rr + 1) >> 1) + 2
+            nx = x << 1
+            if nx >= qt:
+                nx -= qt
+            if step >= burn:
+                cn = qt - nx
+                curr_x[nx] = ax
+                curr_y[nx] = ay
+                curr_r[nx] = ar
+                curr_x[cn] = ax
+                curr_y[cn] = -ay
+                curr_r[cn] = ar
+            x = nx
+        mh_arr = [0] * qt
+        half_qt = qt >> 1
+        for xi in range(1, half_qt + 1):
+            if xi % 3 != 0:
+                cx_i, cy_i = curr_x[xi], curr_y[xi]; mh_val = _isqrt_ceil(cx_i * cx_i + cy_i * cy_i) + curr_r[xi]
+                mh_arr[xi] = mh_val
+                mh_arr[qt - xi] = mh_val
+        rings_mh[t] = mh_arr
+        prev_x = curr_x
+        prev_y = curr_y
+        prev_r = curr_r
+    res = (rings_mh, prev_x, prev_y, prev_r)
+    if m_max in (11, 12):
+        _Q3_FULL_RING_CACHE[m_max] = res
+    return res
+
+
+def _build_q3_rings_mh_int128(m_max: int) -> dict:
+    return _build_q3_full_disk_ring_int128(m_max)[0]
+
+
+def _build_q3_rings_hi_int128(m_max: int) -> dict:
+    rings_mh = _build_q3_rings_mh_int128(m_max)
+    return {t: {xi: Fraction(arr[xi], ONE_128) for xi in range(1, len(arr)) if xi % 3 != 0} for t, arr in rings_mh.items()}
+
+
+def _propagate_q3_markov_ring_ub_int128(mh_m0: list, m0: int, steps_d: int) -> list:
+    """Exact 128-bit integer 1-step Markov ceiling propagation on (Z/3^m0 Z)^x across d = n - m0 levels.
+
+    Proof of unconditional soundness:
+      Let W_k(eta) := max_{xi == eta (mod 3^m0)} |v_{m0 + k}(xi)| * 2^128.
+      From v_t(2*xi) = (v_t(xi) + exp(2*pi*i*xi/3^t) * v_{t-1}(xi mod 3^{t-1})) / 2 and triangle inequality,
+      W_{k+1}(2*eta mod 3^m0) <= (W_{k+1}(eta) + W_k(eta)) / 2 for every unit eta in (Z/3^m0 Z)^x.
+      Because 2 is a primitive root mod 3^m0 with half-period H = 3^{m0-1} (2^H == -1 mod 3^m0) and
+      W_k(3^m0 - eta) == W_k(eta), initializing acc = ONE_128 >= W_{k+1}(2^{H - burn}) and iterating
+      ceiling integer halving acc = (acc + u_prev + 1) >> 1 around the contiguous half-orbit preserves
+      acc >= W_{k+1} at every step unconditionally, tightening the initial ceiling by 2^-140 < 2^-128.
+    """
+    if steps_d < 0:
+        raise ValueError(f"Markov propagation steps_d={steps_d} must be >= 0")
+    qm = 3 ** m0
+    if steps_d == 0:
+        return list(mh_m0)
+    H = qm // 3
+    orb_x = [0] * H
+    orb_u = [0] * H
+    x = 1
+    for s in range(H):
+        orb_x[s] = x
+        orb_u[s] = mh_m0[x]
+        x <<= 1
+        if x >= qm:
+            x -= qm
+    burn = 140 if H >= 140 else H
+    one128 = ONE_128
+    for _ in range(steps_d):
+        acc = one128
+        for val in orb_u[H - burn :]:
+            acc = (acc + val + 1) >> 1
+        new_orb = [0] * H
+        for idx, val in enumerate(orb_u):
+            new_orb[idx] = acc
+            acc = (acc + val + 1) >> 1
+        orb_u = new_orb
+    out = [0] * qm
+    for x_val, u_val in zip(orb_x, orb_u):
+        out[x_val] = u_val
+        out[qm - x_val] = u_val
+    return out
+
+
+def _eval_skew_ray_from_q3_ring_int128(
+    m0: int, rx0: list, ry0: list, rr0: list, m: int, eta: int, min_back: int = 0, max_back: int = 0
+) -> list:
+    """Exact 128-bit skew-ray evaluator for q=3 seeded directly from the certified depth-m0 complex-disk ring.
+
+    Returns [(ml, mh), ...] in raw 2^128 integer units for backward steps a in [min_back .. max_back].
+    Because cx_arr[0]=0, cy_arr[0]=0, cr_arr[0]=ONE_128 encloses |v_t| <= 1 unconditionally at j=0,
+    every r_burn >= 1 yields a 100% rigorous interval enclosure; r_burn = 3*(m - m0) + 88 keeps the
+    multi-stage binomial burn-in radius below 10^-22.
+    """
+    if m <= m0:
+        raw = _eval_skew_ray_int128(3, m, eta, max_back)
+        return [((raw[a][0] * ONE_128).numerator, (raw[a][1] * ONE_128).numerator) for a in range(min_back, max_back + 1)]
+    b128 = BITS_128
+    one128 = ONE_128
+    one_m1 = one128 - 1
+    dm = m - m0
+    r_burn = (3 * dm + 88) if (min_back == 0 and max_back == 0) else (3 * dm + 68)
+    L = r_burn + max_back + 1
+    qm0 = 3 ** m0
+    inv2_0 = (qm0 + 1) >> 1
+    z = (eta * pow(inv2_0, L - 1, qm0)) % qm0
+    px_arr = [0] * L
+    py_arr = [0] * L
+    pr_arr = [0] * L
+    for j in range(L):
+        px_arr[j] = rx0[z]
+        py_arr[j] = ry0[z]
+        pr_arr[j] = rr0[z]
+        z <<= 1
+        if z >= qm0:
+            z -= qm0
+
+    qt = qm0
+    for _t in range(m0 + 1, m + 1):
+        qt *= 3
+        eta_t = eta % qt
+        inv2 = (qt + 1) >> 1
+        x = (eta_t * pow(inv2, L - 1, qt)) % qt
+        cx_arr = [0] * L
+        cy_arr = [0] * L
+        cr_arr = [one128] * L
+        ax = 0
+        ay = 0
+        ar = one128
+        wx = one128
+        wy = 0
+        wr = 0
+        for j in range(L - 1):
+            if (j & 63) == 0:
+                wx, wy, wr = _cexp_top160_disk128(x, qt)
+            else:
+                nwx = (wx * wx - wy * wy) >> b128
+                nwy = ((wx * wy) << 1) >> b128
+                wr = (wr << 1) + ((wr * wr + one_m1) >> b128) + 4
+                wx = nwx
+                wy = nwy
+            px = px_arr[j]
+            py = py_arr[j]
+            pr = pr_arr[j]
+            rx = (wx * px - wy * py) >> b128
+            ry = (wx * py + wy * px) >> b128
+            abx = -px if px < 0 else px
+            aby = -py if py < 0 else py
+            rr = pr + wr * ((abx + aby + one_m1) >> b128) + 3
+            ax = (ax + rx) >> 1
+            ay = (ay + ry) >> 1
+            ar = ((ar + rr + 1) >> 1) + 2
+            j1 = j + 1
+            cx_arr[j1] = ax
+            cy_arr[j1] = ay
+            cr_arr[j1] = ar
+            x <<= 1
+            if x >= qt:
+                x -= qt
+        px_arr = cx_arr
+        py_arr = cy_arr
+        pr_arr = cr_arr
+
+    span = max_back - min_back + 1
+    out = [None] * span
+    base_idx = L - 1 - min_back
+    if min_back == 0 and max_back == 0:
+        ml, mh = _disk_abs_interval((px_arr[base_idx], py_arr[base_idx], pr_arr[base_idx]))
+        return [(ml, mh)]
+    for k in range(span):
+        idx = base_idx - k
+        zx = px_arr[idx]
+        zy = py_arr[idx]
+        out[k] = (0, _isqrt_ceil(zx * zx + zy * zy) + pr_arr[idx])
+    return out
+
+
+
+def _sparse_orbit_tier_prune_q3_int128(
+    m_prev: int,
+    parent_store: tuple,
+    cand_half_etas: list,
+    n_target: int,
+    hi_num: int,
+    hi_den: int,
+    keep_disks_for_next_tier: bool = False,
+) -> tuple:
+    """Zero-float 128-bit Sparse Bytearray Merged-Orbit Chain Pruner at depth m = m_prev + 1 (q = 3).
+
+    Coalesces backward halving windows [eta * 2^-amax .. eta * 2^-d] across all surviving candidates
+    on the canonical half-orbit (Z/3^m Z)^x / {+1, -1} using an early-exit remaining-depth bytearray,
+    evaluates each contiguous orbit chain once from unit_disk (0, 0, ONE_128), and applies ceiling-scaled
+    64-bit Negative-Binomial bounds (w64 * mh64 / 2^128 + tail128 / 2^128 >= exact NegBin upper bound).
+    """
+    b128 = BITS_128
+    one128 = ONE_128
+    one_m1 = one128 - 1
+    m = m_prev + 1
+    qm_prev = 3 ** m_prev
+    qm = qm_prev * 3
+    half_qm = qm >> 1
+    half_prev = qm_prev >> 1
+
+    d = n_target - m
+    if d <= 0:
+        raise ValueError("Sparse orbit tier m must satisfy m < n")
+    amax = 2 * d + 40 + 8 * _isqrt_floor(d)
+    r_burn = 60
+    span_len = (amax - d) + r_burn
+
+    comb = 1
+    ws64 = []
+    mass_num = 0
+    for a in range(d, amax + 1):
+        if a > d:
+            comb = comb * (a - 1) // (a - d)
+        mass_num += comb << (amax - a)
+        ws64.append(((comb << 64) + (1 << a) - 1) >> a)
+    tail_num = (1 << amax) - mass_num
+    tail128 = ((tail_num << 128) + (1 << amax) - 1) >> amax
+
+    inv2 = (qm + 1) >> 1
+    pow_inv2_d = pow(inv2, d, qm)
+    n_cands = len(cand_half_etas)
+    cand_z_newest = [0] * n_cands
+
+    need_bm = bytearray(half_qm + 1)
+    touched = []
+    t_app = touched.append
+    for idx_e, eta in enumerate(cand_half_etas):
+        z_new = (eta * pow_inv2_d) % qm
+        cand_z_newest[idx_e] = z_new
+        cur = z_new
+        rem = span_len + 1
+        while rem > 0:
+            c_cur = cur if cur <= half_qm else (qm - cur)
+            prev_rem = need_bm[c_cur]
+            if prev_rem >= rem:
+                break
+            if prev_rem == 0:
+                t_app(c_cur)
+            need_bm[c_cur] = rem if rem < 255 else 255
+            cur = (cur >> 1) if ((cur & 1) == 0) else ((cur + qm) >> 1)
+            rem -= 1
+
+    chain_starts = []
+    cs_app = chain_starts.append
+    for c in touched:
+        p_can = (c >> 1) if ((c & 1) == 0) else ((qm - c) >> 1)
+        if need_bm[p_can] == 0:
+            cs_app(c)
+
+    is_dense_parent = (len(parent_store) == 3)
+    if is_dense_parent:
+        rx_p, ry_p, rr_p = parent_store
+    else:
+        p_idx_map, sx_p, sy_p, sr_p = parent_store
+
+    mh64_arr = [0] * (half_qm + 1)
+    if keep_disks_for_next_tier:
+        slot_map = [0] * (half_qm + 1)
+        sx_cur = [0]
+        sy_cur = [0]
+        sr_cur = [0]
+        sx_app, sy_app, sr_app = sx_cur.append, sy_cur.append, sr_cur.append
+    else:
+        slot_map = sx_cur = sy_cur = sr_cur = None
+
+    ceil64_unit = ((2 * one128) >> 64) + 1
+    for c_start in chain_starts:
+        ax = 0
+        ay = 0
+        ar = one128
+        mh64_arr[c_start] = ceil64_unit
+        if keep_disks_for_next_tier:
+            slot_map[c_start] = len(sx_cur)
+            sx_app(0)
+            sy_app(0)
+            sr_app(one128)
+        cur_c = c_start
+        step_cnt = 0
+        wx = one128
+        wy = 0
+        wr = 0
+        while True:
+            z2 = cur_c << 1
+            flip = z2 > half_qm
+            nxt_c = (qm - z2) if flip else z2
+            if need_bm[nxt_c] == 0 or nxt_c == c_start:
+                break
+            if (step_cnt & 63) == 0:
+                wx, wy, wr = _cexp_top160_disk128(cur_c, qm)
+            sub = cur_c % qm_prev
+            if is_dense_parent:
+                px, py, pr = rx_p[sub], ry_p[sub], rr_p[sub]
+            else:
+                if sub <= half_prev:
+                    pslot = p_idx_map[sub]
+                    px, py, pr = sx_p[pslot], sy_p[pslot], sr_p[pslot]
+                else:
+                    pslot = p_idx_map[qm_prev - sub]
+                    px, py, pr = sx_p[pslot], -sy_p[pslot], sr_p[pslot]
+            rx = (wx * px - wy * py) >> b128
+            ry = (wx * py + wy * px) >> b128
+            abx = -px if px < 0 else px
+            aby = -py if py < 0 else py
+            rr = pr + wr * ((abx + aby + one_m1) >> b128) + 3
+            ax = (ax + rx) >> 1
+            ay = (ay + ry) >> 1
+            ar = ((ar + rr + 1) >> 1) + 2
+            if flip:
+                ay = -ay
+            mh64_arr[nxt_c] = ((_isqrt_ceil(ax * ax + ay * ay) + ar) >> 64) + 1
+            if keep_disks_for_next_tier:
+                slot_map[nxt_c] = len(sx_cur)
+                sx_app(ax)
+                sy_app(ay)
+                sr_app(ar)
+            nwx = (wx * wx - wy * wy) >> b128
+            nwy = ((wx * wy) << 1) >> b128
+            wr = (wr << 1) + ((wr * wr + one_m1) >> b128) + 4
+            wx = nwx
+            wy = -nwy if flip else nwy
+            cur_c = nxt_c
+            step_cnt += 1
+
+    surv = []
+    hi_thresh = hi_num << b128
+    for idx_e, eta in enumerate(cand_half_etas):
+        cur = cand_z_newest[idx_e]
+        tot128 = tail128
+        for w64 in ws64:
+            c_cur = cur if cur <= half_qm else (qm - cur)
+            tot128 += w64 * mh64_arr[c_cur]
+            cur = (cur >> 1) if ((cur & 1) == 0) else ((cur + qm) >> 1)
+        if tot128 * hi_den > hi_thresh:
+            surv.append(eta)
+
+    if keep_disks_for_next_tier and surv:
+        extra_need = bytearray(half_qm + 1)
+        extra_touched = []
+        pow_inv2_dm1 = pow(inv2, max(0, d - 3), qm)
+        for eta in surv:
+            cur = (eta * pow_inv2_dm1) % qm
+            for _ in range(5):
+                c_cur = cur if cur <= half_qm else (qm - cur)
+                if slot_map[c_cur] == 0 and extra_need[c_cur] == 0:
+                    extra_need[c_cur] = 1
+                    extra_touched.append(c_cur)
+                cur = (cur >> 1) if ((cur & 1) == 0) else ((cur + qm) >> 1)
+        for c in extra_touched:
+            p_can = (c >> 1) if ((c & 1) == 0) else ((qm - c) >> 1)
+            if slot_map[p_can] != 0:
+                ps = slot_map[p_can]
+                ax, ay, ar = sx_cur[ps], sy_cur[ps], sr_cur[ps]
+                cur_c = p_can
+                step_cnt = 0
+                wx, wy, wr = one128, 0, 0
+                while True:
+                    z2 = cur_c << 1
+                    flip = z2 > half_qm
+                    nxt_c = (qm - z2) if flip else z2
+                    if slot_map[nxt_c] != 0 or extra_need[nxt_c] == 0:
+                        break
+                    if (step_cnt & 63) == 0:
+                        wx, wy, wr = _cexp_top160_disk128(cur_c, qm)
+                    sub = cur_c % qm_prev
+                    if is_dense_parent:
+                        px, py, pr = rx_p[sub], ry_p[sub], rr_p[sub]
+                    else:
+                        if sub <= half_prev:
+                            pslot = p_idx_map[sub]
+                            px, py, pr = sx_p[pslot], sy_p[pslot], sr_p[pslot]
+                        else:
+                            pslot = p_idx_map[qm_prev - sub]
+                            px, py, pr = sx_p[pslot], -sy_p[pslot], sr_p[pslot]
+                    rx = (wx * px - wy * py) >> b128
+                    ry = (wx * py + wy * px) >> b128
+                    abx = -px if px < 0 else px
+                    aby = -py if py < 0 else py
+                    rr = pr + wr * ((abx + aby + one_m1) >> b128) + 3
+                    ax = (ax + rx) >> 1
+                    ay = (ay + ry) >> 1
+                    ar = ((ar + rr + 1) >> 1) + 2
+                    if flip:
+                        ay = -ay
+                    slot_map[nxt_c] = len(sx_cur)
+                    sx_app(ax)
+                    sy_app(ay)
+                    sr_app(ar)
+                    nwx = (wx * wx - wy * wy) >> b128
+                    nwy = ((wx * wy) << 1) >> b128
+                    wr = (wr << 1) + ((wr * wr + one_m1) >> b128) + 4
+                    wx = nwx
+                    wy = -nwy if flip else nwy
+                    cur_c = nxt_c
+                    step_cnt += 1
+
+    child_store = (slot_map, sx_cur, sy_cur, sr_cur) if keep_disks_for_next_tier else None
+    return surv, child_store
+
+
+
+def _eval_1step_ray_from_sparse_store_int128(
+    m_front: int, sparse_store: tuple, eta: int, min_back: int, max_back: int
+) -> list:
+    """1-stage 128-bit skew-ray slice at depth m = m_front + 1 seeded from frontier_sparse_store (fallback None if outside cone)."""
+    slot_map, sx_p, sy_p, sr_p = sparse_store
+    qm_prev = 3 ** m_front
+    half_prev = qm_prev >> 1
+    qm = qm_prev * 3
+    r_burn = 54
+    L = r_burn + max_back + 1
+    inv2_p = (qm_prev + 1) >> 1
+    z = (eta * pow(inv2_p, L - 1, qm_prev)) % qm_prev
+    px_arr = [0] * L
+    py_arr = [0] * L
+    pr_arr = [0] * L
+    for j in range(L):
+        if z <= half_prev:
+            ps = slot_map[z]
+            if ps == 0:
+                return None
+            px_arr[j] = sx_p[ps]
+            py_arr[j] = sy_p[ps]
+            pr_arr[j] = sr_p[ps]
+        else:
+            ps = slot_map[qm_prev - z]
+            if ps == 0:
+                return None
+            px_arr[j] = sx_p[ps]
+            py_arr[j] = -sy_p[ps]
+            pr_arr[j] = sr_p[ps]
+        z <<= 1
+        if z >= qm_prev:
+            z -= qm_prev
+
+    b128 = BITS_128
+    one128 = ONE_128
+    one_m1 = one128 - 1
+    inv2 = (qm + 1) >> 1
+    x = ((eta % qm) * pow(inv2, L - 1, qm)) % qm
+    cx_arr = [0] * L
+    cy_arr = [0] * L
+    cr_arr = [one128] * L
+    ax = 0
+    ay = 0
+    ar = one128
+    wx = one128
+    wy = 0
+    wr = 0
+    for j in range(L - 1):
+        if (j & 63) == 0:
+            wx, wy, wr = _cexp_top160_disk128(x, qm)
+        else:
+            nwx = (wx * wx - wy * wy) >> b128
+            nwy = ((wx * wy) << 1) >> b128
+            wr = (wr << 1) + ((wr * wr + one_m1) >> b128) + 4
+            wx = nwx
+            wy = nwy
+        px = px_arr[j]
+        py = py_arr[j]
+        pr = pr_arr[j]
+        rx = (wx * px - wy * py) >> b128
+        ry = (wx * py + wy * px) >> b128
+        abx = -px if px < 0 else px
+        aby = -py if py < 0 else py
+        rr = pr + wr * ((abx + aby + one_m1) >> b128) + 3
+        ax = (ax + rx) >> 1
+        ay = (ay + ry) >> 1
+        ar = ((ar + rr + 1) >> 1) + 2
+        j1 = j + 1
+        cx_arr[j1] = ax
+        cy_arr[j1] = ay
+        cr_arr[j1] = ar
+        x <<= 1
+        if x >= qm:
+            x -= qm
+
+    span = max_back - min_back + 1
+    out = [None] * span
+    base_idx = L - 1 - min_back
+    for k in range(span):
+        idx = base_idx - k
+        zx = cx_arr[idx]
+        zy = cy_arr[idx]
+        out[k] = (0, _isqrt_ceil(zx * zx + zy * zy) + cr_arr[idx])
+    return out
 
 
 def _certify_q3_exhaustive_small(n_max: int = 5) -> dict:
@@ -724,7 +1635,7 @@ def _certify_q3_exhaustive_small(n_max: int = 5) -> dict:
 
 
 def _verify_prefix_partition_and_negbin(gcert: dict) -> dict:
-    """Verify a declarative Negative-Binomial prefix-tree global M_n(2, q) cover over ALL (q-1)*q^{n-1} units."""
+    """Verify a declarative Negative-Binomial (and optional 1-step Markov base-ring) global M_n(2, q) cover."""
     q = _as_bounded_int(gcert["q"], "q")
     n = _as_bounded_int(gcert["n"], "n")
     if not (3 <= q <= MAX_WEDGE_Q and q % 2 == 1 and 2 <= n <= MAX_PREFIX_N):
@@ -732,17 +1643,85 @@ def _verify_prefix_partition_and_negbin(gcert: dict) -> dict:
     if len(gcert["pruned_prefixes"]) + len(gcert["surviving_leaves"]) > MAX_PREFIX_NODES:
         raise ValueError("Prefix tree node count exceeds DoS cap")
     c_lo, c_hi = q_from(gcert["enclosure"][0]), q_from(gcert["enclosure"][1])
-    if not (0 < c_lo <= c_hi):
-        raise ValueError("Invalid global M_n enclosure")
+    # Two-tier relative + absolute anti-vacuity collar: blocks 2-prefix vacuous covers at every depth n -> inf
+    rel_tol = Fraction(1, 1000000000) if n > 51 else Fraction(1, 50000000)
+    if (
+        not (Fraction(0, 1) < c_lo <= c_hi < Fraction(1, 1))
+        or (c_hi - c_lo) > Fraction(1, 1000000000)
+        or (c_hi - c_lo) > c_lo * rel_tol
+    ):
+        raise ValueError(
+            f"Invalid or loose global M_n enclosure [{c_lo}, {c_hi}] "
+            f"(require c_hi < 1, abs width <= 10^-9, and rel width <= {rel_tol})"
+        )
+
+    markov_m0 = _as_bounded_int(gcert.get("markov_base_ring_m0", 0), "markov_base_ring_m0")
+    sparse_tiers = _as_bounded_int(gcert.get("sparse_orbit_tiers", 0), "sparse_orbit_tiers")
+    if markov_m0 != 0:
+        if q != 3 or not (1 <= markov_m0 <= MAX_MARKOV_RING_M0 and 0 <= sparse_tiers <= MAX_SPARSE_ORBIT_TIERS):
+            raise ValueError(f"Invalid markov_base_ring_m0={markov_m0}, sparse_orbit_tiers={sparse_tiers}")
+        if markov_m0 + sparse_tiers >= n or markov_m0 + sparse_tiers > 16:
+            raise ValueError(f"Tier frontier m0+sparse_tiers={markov_m0 + sparse_tiers} exceeds bounds for n={n}")
+    elif sparse_tiers != 0:
+        raise ValueError("sparse_orbit_tiers requires markov_base_ring_m0 > 0")
 
     prefixes = [(int(row[0]), int(row[1])) for row in gcert["pruned_prefixes"]]
     leaves = [int(x) for x in gcert["surviving_leaves"]]
 
-    # 1. Exact digit-trie disjointness + Haar measure completeness sum == (q - 1) / q
+    # 1. Optional 128-bit 1-step Markov base-ring + Sparse Orbit Tiers + exact digit-trie Haar completeness
     trie = {}
     LEAF_MARK = -1
-    measure = Fraction(0, 1)
     qn = q ** n
+    hi_num = c_hi.numerator
+    hi_den = c_hi.denominator
+    ram_frontier_m = markov_m0 + sparse_tiers
+
+    if markov_m0 > 0:
+        q3_rings_mh, rx0, ry0, rr0 = _build_q3_full_disk_ring_int128(markov_m0)
+        qm0 = 3 ** markov_m0
+        ub_m0 = _propagate_q3_markov_ring_ub_int128(q3_rings_mh[markov_m0], markov_m0, n - markov_m0)
+        hi_scaled = hi_num << BITS_128
+        cur_half_surv = [e0 for e0 in range(1, qm0 // 2 + 1) if (e0 % 3 != 0) and (ub_m0[e0] * hi_den > hi_scaled)]
+        measure = Fraction(2 * (qm0 // 3) - 2 * len(cur_half_surv), qm0)
+        cur_store = (rx0, ry0, rr0)
+        m_cur = markov_m0
+        for idx_t in range(sparse_tiers):
+            qm_p = 3 ** m_cur
+            qm_n = qm_p * 3
+            half_n = qm_n >> 1
+            cands = sorted(
+                (e_p + c * qm_p) if (e_p + c * qm_p) <= half_n else (qm_n - (e_p + c * qm_p))
+                for e_p in cur_half_surv
+                for c in (0, 1, 2)
+            )
+            nxt_surv, nxt_store = _sparse_orbit_tier_prune_q3_int128(
+                m_cur, cur_store, cands, n, hi_num, hi_den, keep_disks_for_next_tier=(idx_t + 1 < sparse_tiers)
+            )
+            measure += Fraction(2 * (len(cands) - len(nxt_surv)), qm_n)
+            cur_half_surv = nxt_surv
+            cur_store = nxt_store
+            m_cur += 1
+        frontier_sparse_store = None
+        cur_store = None
+        qm_front = 3 ** ram_frontier_m
+        surviving_base = set()
+        for e_f in cur_half_surv:
+            surviving_base.add(e_f)
+            surviving_base.add(qm_front - e_f)
+        qm0 = qm_front
+        ring_seed_m0 = markov_m0
+    else:
+        frontier_sparse_store = None
+        surviving_base = None
+        qm0 = 0
+        measure = Fraction(0, 1)
+        if q == 3:
+            ring_seed_m0 = min(11, max(1, n - 1))
+            q3_rings_mh, rx0, ry0, rr0 = _build_q3_full_disk_ring_int128(ring_seed_m0)
+        else:
+            ring_seed_m0 = 0
+            q3_rings_mh, rx0, ry0, rr0 = {}, [], [], []
+        frontier_sparse_store = None
 
     def _insert_cylinder(val: int, depth: int):
         if not (1 <= depth <= n):
@@ -750,6 +1729,9 @@ def _verify_prefix_partition_and_negbin(gcert: dict) -> dict:
         q_d = q ** depth
         if not (1 <= val < q_d) or (val % q == 0):
             raise ValueError(f"Invalid unit residue ({val} mod {q}^{depth})")
+        if surviving_base is not None:
+            if depth <= ram_frontier_m or (val % qm0) not in surviving_base:
+                raise ValueError(f"Cylinder ({val}, {depth}) overlaps Markov-pruned base ring m0={markov_m0}")
         node = trie
         tmp = val
         for step in range(depth):
@@ -777,54 +1759,96 @@ def _verify_prefix_partition_and_negbin(gcert: dict) -> dict:
     if measure != Fraction(q - 1, q):
         raise ValueError(f"Incomplete prefix partition of (Z/{q}^{n}Z)^x: covered measure {measure} != {(q-1)}/{q}")
 
-    # 2. Fast base-3 cached rings for shallow depths m <= 8, exact skew-ray for deeper m or general q
-    max_shallow = max([m for _e, m in prefixes if q == 3 and m <= 8] or [0])
-    q3_rings = _build_q3_rings_hi_int128(max_shallow) if max_shallow > 0 else {}
+    # 2. Exact Negative-Binomial upper bounds (seeded from certified q=3 disk ring when m > ring_seed_m0)
+    nb_cache = {}
+    checked_canon = set()
 
     for eta, m in prefixes:
-        d = n - m
         qm = q ** m
-        inv2 = (qm + 1) >> 1
-        amax = 4 * d + 48
-        comb = 1
-        tot = Fraction(0, 1)
-        mass = Fraction(0, 1)
-        if q == 3 and m in q3_rings:
-            ring_m = q3_rings[m]
-            z = (eta * pow(inv2, d, qm)) % qm
+        eta_can = eta if (eta << 1) < qm else (qm - eta)
+        key = (m, eta_can)
+        if key in checked_canon:
+            continue
+        if m not in nb_cache:
+            d = n - m
+            amax = (2 * d + 40 + 8 * _isqrt_floor(d)) if (q == 3 and m > ring_seed_m0) else (4 * d + 48)
+            comb = 1
+            ws = []
+            mass_num = 0
             for a in range(d, amax + 1):
                 if a > d:
                     comb = comb * (a - 1) // (a - d)
-                w = Fraction(comb, 1 << a)
-                mass += w
-                tot += w * ring_m[z]
+                w_sc = comb << (amax - a)
+                ws.append(w_sc)
+                mass_num += w_sc
+            tail_num = (1 << amax) - mass_num
+            nb_cache[m] = (d, amax, ws, tail_num)
+        d, amax, ws, tail_num = nb_cache[m]
+        if q == 3 and m in q3_rings_mh:
+            ring_mh = q3_rings_mh[m]
+            inv2 = (qm + 1) >> 1
+            z = (eta_can * pow(inv2, d, qm)) % qm
+            tot_num = 0
+            for w_sc in ws:
+                tot_num += w_sc * ring_mh[z]
                 z = (z * inv2) % qm
+            ub = Fraction(tot_num + (tail_num << BITS_128), 1 << (amax + BITS_128))
+        elif q == 3 and ring_seed_m0 > 0 and m > ring_seed_m0:
+            ray_slice = None
+            if frontier_sparse_store is not None and m == ram_frontier_m + 1:
+                ray_slice = _eval_1step_ray_from_sparse_store_int128(ram_frontier_m, frontier_sparse_store, eta_can, d, amax)
+            if ray_slice is None:
+                ray_slice = _eval_skew_ray_from_q3_ring_int128(ring_seed_m0, rx0, ry0, rr0, m, eta_can, d, amax)
+            tot_num = 0
+            for w_sc, (_ml_unused, mh_val) in zip(ws, ray_slice):
+                tot_num += w_sc * mh_val
+            ub = Fraction(tot_num + (tail_num << BITS_128), 1 << (amax + BITS_128))
         else:
-            ray = _eval_skew_ray_int128(q, m, eta, amax)
-            for a in range(d, amax + 1):
-                if a > d:
-                    comb = comb * (a - 1) // (a - d)
-                w = Fraction(comb, 1 << a)
-                mass += w
-                tot += w * ray[a][1]
-        ub = tot + (Fraction(1, 1) - mass)
+            ray = _eval_skew_ray_int128(q, m, eta_can, amax)
+            tot_num = 0
+            for idx_a, w_sc in enumerate(ws):
+                tot_num += w_sc * ((ray[d + idx_a][1] * ONE_128).numerator)
+            ub = Fraction(tot_num + (tail_num << BITS_128), 1 << (amax + BITS_128))
         if ub > c_hi:
             raise ValueError(f"Pruned prefix ({eta} mod {q}^{m}) bound {ub} exceeds claimed upper bound {c_hi}")
+        checked_canon.add(key)
 
-    # 3. Verify every surviving leaf and the extremal lower-bound witness
+    # 3. Verify every surviving leaf (up to exact conjugation |v_n(q^n - xi)| == |v_n(xi)|) and lower-bound witness
+    checked_leaves = set()
     for xi in leaves:
-        _l_lo, l_hi = _eval_skew_ray_int128(q, n, xi, 0)[0]
+        xi_can = xi if (xi << 1) < qn else (qn - xi)
+        if xi_can in checked_leaves:
+            continue
+        if q == 3 and ring_seed_m0 > 0 and n > ring_seed_m0:
+            _ml_l, mh_l = _eval_skew_ray_from_q3_ring_int128(ring_seed_m0, rx0, ry0, rr0, n, xi_can, 0, 0)[0]
+            l_hi = Fraction(mh_l, ONE_128)
+        else:
+            _l_lo, l_hi = _eval_skew_ray_int128(q, n, xi_can, 0)[0]
         if l_hi > c_hi:
             raise ValueError(f"Surviving leaf xi={xi} upper enclosure {l_hi} exceeds claimed {c_hi}")
+        checked_leaves.add(xi_can)
 
     w_xi = int(gcert["witness_xi"])
     if not (1 <= w_xi < qn) or (w_xi % q == 0):
         raise ValueError(f"Invalid witness_xi={w_xi}")
-    w_lo, w_hi = _eval_skew_ray_int128(q, n, w_xi, 0)[0]
+    if q == 3 and ring_seed_m0 > 0 and n > ring_seed_m0:
+        w_xi_can = w_xi if (w_xi << 1) < qn else (qn - w_xi)
+        w_ml, w_mh = _eval_skew_ray_from_q3_ring_int128(ring_seed_m0, rx0, ry0, rr0, n, w_xi_can, 0, 0)[0]
+        w_lo, w_hi = Fraction(w_ml, ONE_128), Fraction(w_mh, ONE_128)
+    elif n <= 51:
+        w_lo, w_hi = _eval_skew_ray_int128(q, n, w_xi, 0)[0]
+    else:
+        w_lo, w_hi = _eval_skew_ray_scaled(
+            q, n, w_xi, 0, bits=2 * n + 128, r_burn=_negbin_burn_for(n, n + 128)
+        )[0]
     if not (c_lo <= w_lo and w_hi <= c_hi):
         raise ValueError(f"Witness xi={w_xi} interval [{w_lo}, {w_hi}] not enclosed in [{c_lo}, {c_hi}]")
-    return {"q": q, "n": n, "prefixes": len(prefixes), "leaves": len(leaves)}
-
+    out_info = {"q": q, "n": n, "prefixes": len(prefixes), "leaves": len(leaves)}
+    if markov_m0 > 0:
+        out_info["markov_m0"] = markov_m0
+        if sparse_tiers > 0:
+            out_info["sparse_orbit_tiers"] = sparse_tiers
+    return out_info
 
 def verify_syracuse_wedge_rational(cert: dict) -> dict:
     a_num = int(cert["q3_n1_cyclotomic"]["a"])
@@ -845,7 +1869,7 @@ def verify_syracuse_wedge_rational(cert: dict) -> dict:
             lvl = int(lvl_str)
             c_lo, c_hi = q_from(pair[0]), q_from(pair[1])
             t_lo, t_hi = true_q3[lvl]
-            if not (c_lo <= t_lo and t_hi <= c_hi and (c_hi - c_lo) <= Fraction(1, 1000000000)):
+            if not (Fraction(0, 1) < c_lo <= t_lo and t_hi <= c_hi and (c_hi - c_lo) <= Fraction(1, 1000000000)):
                 raise ValueError(f"Forged or loose Base-3 Syracuse enclosure at n={lvl}: caller={[c_lo, c_hi]} vs true={[t_lo, t_hi]}")
 
     central_checked = 0
@@ -856,9 +1880,17 @@ def verify_syracuse_wedge_rational(cert: dict) -> dict:
         if not (1 <= cxi < cq ** cm) or (cxi % cq == 0):
             raise ValueError(f"Invalid central/ray frequency xi={cxi} mod {cq}^{cm}")
         c_lo, c_hi = q_from(cv["enclosure"][0]), q_from(cv["enclosure"][1])
-        t_lo, t_hi = _eval_skew_ray_int128(cq, cm, cxi, 0)[0]
-        if not (c_lo <= t_lo and t_hi <= c_hi and (c_hi - c_lo) <= Fraction(1, 1000000000)):
-            raise ValueError(f"Forged central/ray enclosure at (q={cq}, m={cm}, xi={cxi})")
+        t_lo, t_hi = _eval_skew_ray_scaled(
+            cq, cm, cxi, 0, bits=2 * cm + 128, r_burn=_negbin_burn_for(cm, cm + 128)
+        )[0]
+        rel_tol = Fraction(1, 1000000000) if cm > 51 else Fraction(1, 50000000)
+        if not (
+            Fraction(0, 1) < c_lo <= t_lo
+            and t_hi <= c_hi
+            and (c_hi - c_lo) <= Fraction(1, 1000000000)
+            and (c_hi - c_lo) <= c_lo * rel_tol
+        ):
+            raise ValueError(f"Forged or vacuous central/ray enclosure at (q={cq}, m={cm}, xi={cxi})")
         central_checked += 1
 
     global_trees = [_verify_prefix_partition_and_negbin(gc) for gc in cert.get("global_prefix_certificates", [])]
@@ -867,32 +1899,39 @@ def verify_syracuse_wedge_rational(cert: dict) -> dict:
     for item in cert["certified_crossovers"]:
         q = _as_bounded_int(item["q"], "q")
         n_star = _as_bounded_int(item["n_star"], "n_star")
+        c_rival = _as_bounded_int(item.get("c_rival", 1), "c_rival")
         if not (3 <= q <= MAX_WEDGE_Q and q % 2 == 1 and 2 <= n_star <= MAX_WEDGE_N_STAR):
             raise ValueError(f"Crossover (q={q}, n_*={n_star}) outside [3..{MAX_WEDGE_Q} odd, 2..{MAX_WEDGE_N_STAR}]")
-        lo1_prev, hi1_prev = q_from(item["prev_seed1"][0]), q_from(item["prev_seed1"][1])
+        if not (1 <= c_rival < 4 * q and c_rival % 2 == 1 and _euclid_gcd(c_rival, q) == 1 and c_rival != (q - 2)):
+            raise ValueError(f"Invalid rival seed c_rival={c_rival} for base q={q} (require odd unit != q-2 in [1, 4q))")
+        rev_prev = item.get("prev_seed_rival", item.get("prev_seed1"))
+        rev_curr = item.get("curr_seed_rival", item.get("curr_seed1"))
+        if rev_prev is None or rev_curr is None:
+            raise ValueError(f"Missing prev_seed1/prev_seed_rival or curr_seed1/curr_seed_rival on q={q}")
+        lo1_prev, hi1_prev = q_from(rev_prev[0]), q_from(rev_prev[1])
         lot_prev, hit_prev = q_from(item["prev_seed_top"][0]), q_from(item["prev_seed_top"][1])
-        lo1_curr, hi1_curr = q_from(item["curr_seed1"][0]), q_from(item["curr_seed1"][1])
+        lo1_curr, hi1_curr = q_from(rev_curr[0]), q_from(rev_curr[1])
         lot_curr, hit_curr = q_from(item["curr_seed_top"][0]), q_from(item["curr_seed_top"][1])
         if not (lo1_prev <= hi1_prev and lot_prev <= hit_prev and lo1_curr <= hi1_curr and lot_curr <= hit_curr):
             raise ValueError(f"Inverted interval on q={q}")
         if not (hi1_prev < lot_prev):
-            raise ValueError(f"At n={n_star-1} for q={q}, seed 1 upper bound not strictly below q-2 lower bound")
+            raise ValueError(f"At n={n_star-1} for q={q}, rival seed {c_rival} upper bound not strictly below q-2 lower bound")
         if not (lo1_curr > hit_curr):
-            raise ValueError(f"At n_*={n_star} for q={q}, seed 1 lower bound not strictly above q-2 upper bound")
+            raise ValueError(f"At n_*={n_star} for q={q}, rival seed {c_rival} lower bound not strictly above q-2 upper bound")
 
         if not item.get("allow_unverified_intervals_never", False):
-            true_1 = _certify_wedge_int128_from_scratch(q, n_star, 1)
+            true_r = _certify_wedge_int128_from_scratch(q, n_star, c_rival)
             true_t = _certify_wedge_int128_from_scratch(q, n_star, q - 2)
             for (c_lo, c_hi), (t_lo, t_hi), tag in [
-                ((lo1_prev, hi1_prev), true_1[n_star - 1], f"q={q},n={n_star-1},c=1"),
+                ((lo1_prev, hi1_prev), true_r[n_star - 1], f"q={q},n={n_star-1},c={c_rival}"),
                 ((lot_prev, hit_prev), true_t[n_star - 1], f"q={q},n={n_star-1},c={q-2}"),
-                ((lo1_curr, hi1_curr), true_1[n_star], f"q={q},n={n_star},c=1"),
+                ((lo1_curr, hi1_curr), true_r[n_star], f"q={q},n={n_star},c={c_rival}"),
                 ((lot_curr, hit_curr), true_t[n_star], f"q={q},n={n_star},c={q-2}"),
             ]:
                 if not (c_lo <= t_lo and t_hi <= c_hi):
                     raise ValueError(f"FORGED_INTERVAL on {tag}: caller [{c_lo}, {c_hi}] does not enclose operator [{t_lo}, {t_hi}]")
-            if not (true_1[n_star - 1][1] < true_t[n_star - 1][0] and true_1[n_star][0] > true_t[n_star][1]):
-                raise ValueError(f"Operator crossover verification failed at q={q}, n_*={n_star}")
+            if not (true_r[n_star - 1][1] < true_t[n_star - 1][0] and true_r[n_star][0] > true_t[n_star][1]):
+                raise ValueError(f"Operator crossover verification failed at q={q}, n_*={n_star}, c_rival={c_rival}")
         crossovers_verified.append((q, n_star))
 
     return {
@@ -905,59 +1944,248 @@ def verify_syracuse_wedge_rational(cert: dict) -> dict:
 
 
 def _gram_dist2(v: list, G: list) -> Fraction:
-    acc = Fraction(0, 1)
-    for a in range(3):
-        for b in range(3):
-            acc += v[a] * G[a][b] * v[b]
+    v0, v1, v2 = v[0], v[1], v[2]
+    acc = G[0][0] * v0 * v0 + G[1][1] * v1 * v1 + G[2][2] * v2 * v2
+    g01, g02, g12 = G[0][1], G[0][2], G[1][2]
+    if g01:
+        acc += (g01 + g01) * v0 * v1
+    if g02:
+        acc += (g02 + g02) * v0 * v2
+    if g12:
+        acc += (g12 + g12) * v1 * v2
     return acc
 
 
-def _min_nn_dist2(G: list, pts: list) -> Fraction:
-    best = None
-    n = len(pts)
-    for i in range(n):
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                for dz in (-1, 0, 1):
-                    for j in range(n):
-                        if i == j and dx == 0 and dy == 0 and dz == 0:
-                            continue
-                        v = [pts[j][0] + dx - pts[i][0], pts[j][1] + dy - pts[i][1], pts[j][2] + dz - pts[i][2]]
-                        d2 = _gram_dist2(v, G)
-                        if d2 <= 0:
-                            raise ValueError("Degenerate zero/negative interatomic distance in crystal")
-                        if best is None or d2 < best:
-                            best = d2
-    if best is None:
+def _isqrt_ceil_frac(q: Fraction) -> int:
+    if q <= Fraction(0, 1):
+        return 0
+    prod = q.numerator * q.denominator
+    r = _isqrt_floor(prod)
+    root_ceil = r if (r * r == prod) else (r + 1)
+    return (root_ceil + q.denominator - 1) // q.denominator
+
+
+def _validate_gram_and_spans(
+    G: list, pts: list, cutoff_d2: Fraction, min_span: int = 1, max_span: int = 12
+) -> tuple:
+    """Verify exact rational 3x3 Gram matrix symmetry + Sylvester positive-definiteness,
+    and return symmetric metric-adaptive Cauchy-Schwarz periodic cell spans `(sx, sy, sz)`
+    guaranteeing no lattice image within `cutoff_d2` can be missed along `x`, `y`, or `z`.
+    """
+    if len(G) != 3 or any(len(row) != 3 for row in G):
+        raise ValueError("gram_matrix must be 3x3")
+    if G[0][1] != G[1][0] or G[0][2] != G[2][0] or G[1][2] != G[2][1]:
+        raise ValueError("gram_matrix must be symmetric")
+    if not pts:
         raise ValueError("Empty crystal site list")
-    return best
+
+    cof00 = G[1][1] * G[2][2] - G[1][2] * G[2][1]
+    cof11 = G[0][0] * G[2][2] - G[0][2] * G[2][0]
+    cof22 = G[0][0] * G[1][1] - G[0][1] * G[1][0]
+    det3 = (
+        G[0][0] * cof00
+        - G[0][1] * (G[1][0] * G[2][2] - G[1][2] * G[2][0])
+        + G[0][2] * (G[1][0] * G[2][1] - G[1][1] * G[2][0])
+    )
+    if G[0][0] <= Fraction(0, 1) or cof22 <= Fraction(0, 1) or det3 <= Fraction(0, 1):
+        raise ValueError("gram_matrix must be strictly positive-definite")
+
+    cofs = (cof00, cof11, cof22)
+    spans = []
+    for a in range(3):
+        p_min = min(pt[a] for pt in pts)
+        p_max = max(pt[a] for pt in pts)
+        coord_span = _ceil_frac(p_max - p_min)
+        rad_span = _isqrt_ceil_frac((cofs[a] * cutoff_d2) / det3)
+        sp_a = rad_span + coord_span
+        if sp_a < min_span:
+            sp_a = min_span
+        if sp_a > max_span:
+            raise ValueError(f"Periodic lattice cell span {sp_a} on axis {a} exceeds DoS cap {max_span}")
+        spans.append(sp_a)
+    return spans[0], spans[1], spans[2]
+
+
+def _parse_crystal_sites_and_species(cryst: dict) -> tuple:
+    """Parse `sites` (`[[x, y, z], ...]` or `[[species, x, y, z], ...]`) and optional `species` list."""
+    raw_sites = cryst["sites"]
+    if not raw_sites:
+        raise ValueError("Empty crystal site list")
+    has_explicit_sp = "species" in cryst and cryst["species"] is not None
+    inline_sp = []
+    pts = []
+    mode = None
+    for row in raw_sites:
+        if not isinstance(row, list) or len(row) not in (3, 4):
+            raise ValueError("Each crystal site must be `[x, y, z]` or `[species, x, y, z]`")
+        if len(row) == 4:
+            if has_explicit_sp or mode == 3:
+                raise ValueError("Cannot mix 4-element `[species, x, y, z]` sites with 3-element sites or `species` list")
+            mode = 4
+            sp_raw = row[0]
+            if not isinstance(sp_raw, str) or not (1 <= len(sp_raw.strip()) <= 32):
+                raise ValueError(f"Invalid site species label: {sp_raw!r}")
+            inline_sp.append(sp_raw.strip())
+            pts.append([q_from(row[1]), q_from(row[2]), q_from(row[3])])
+        else:
+            if mode == 4:
+                raise ValueError("Cannot mix 4-element `[species, x, y, z]` sites with 3-element sites")
+            mode = 3
+            pts.append([q_from(row[0]), q_from(row[1]), q_from(row[2])])
+
+    red_pts = []
+    seen_mod1 = set()
+    for pt in pts:
+        rpt = [c - Fraction(c.numerator // c.denominator, 1) for c in pt]
+        t_rpt = tuple(rpt)
+        if t_rpt in seen_mod1:
+            raise ValueError(f"Duplicate or lattice-equivalent periodic crystal site modulo Z^3: {rpt}")
+        seen_mod1.add(t_rpt)
+        red_pts.append(rpt)
+
+    if has_explicit_sp:
+        sp_list_raw = cryst["species"]
+        if not isinstance(sp_list_raw, list) or len(sp_list_raw) != len(red_pts):
+            raise ValueError("Crystal `species` list must match `sites` length")
+        sp_out = []
+        for sp_raw in sp_list_raw:
+            if not isinstance(sp_raw, str) or not (1 <= len(sp_raw.strip()) <= 32):
+                raise ValueError(f"Invalid site species label: {sp_raw!r}")
+            sp_out.append(sp_raw.strip())
+        return red_pts, sp_out
+    if mode == 4:
+        return red_pts, inline_sp
+    return red_pts, None
+
+
+def _lcm_int(a: int, b: int) -> int:
+    g = a
+    x = b
+    while x:
+        g, x = x, g % x
+    return (a // g) * b
+
+
+def _scale_gram_and_pts_int(G: list, pts: list) -> tuple:
+    """Clear rational denominators of `G` (by `dg`) and `pts` (by `dp`) into exact integers
+    so `v^T G v == d2_int / (dg * dp^2)` with zero inner-loop `Fraction` allocations.
+    """
+    dg = 1
+    for a in range(3):
+        for b in range(3):
+            dg = _lcm_int(dg, G[a][b].denominator)
+    dp = 1
+    for pt in pts:
+        for a in range(3):
+            dp = _lcm_int(dp, pt[a].denominator)
+    m00 = int(G[0][0] * dg)
+    m11 = int(G[1][1] * dg)
+    m22 = int(G[2][2] * dg)
+    m01_2 = 2 * int(G[0][1] * dg)
+    m02_2 = 2 * int(G[0][2] * dg)
+    m12_2 = 2 * int(G[1][2] * dg)
+    p_int = [(int(pt[0] * dp), int(pt[1] * dp), int(pt[2] * dp)) for pt in pts]
+    scale_den = dg * dp * dp
+    return (m00, m11, m22, m01_2, m02_2, m12_2), p_int, dp, scale_den
+
+
+def _min_nn_dist2(G: list, pts: list) -> Fraction:
+    if not pts:
+        raise ValueError("Empty crystal site list")
+    ub_d2 = min(G[0][0], G[1][1], G[2][2])
+    sx, sy, sz = _validate_gram_and_spans(G, pts, ub_d2)
+    (m00, m11, m22, m01_2, m02_2, m12_2), p_int, dp, scale_den = _scale_gram_and_pts_int(G, pts)
+    best_int = None
+    n = len(p_int)
+    for i in range(n):
+        pi0, pi1, pi2 = p_int[i]
+        for j in range(i + 1, n):
+            v0, v1, v2 = p_int[j][0] - pi0, p_int[j][1] - pi1, p_int[j][2] - pi2
+            d2i = m00 * v0 * v0 + m11 * v1 * v1 + m22 * v2 * v2 + m01_2 * v0 * v1 + m02_2 * v0 * v2 + m12_2 * v1 * v2
+            if d2i <= 0:
+                raise ValueError("Degenerate zero/negative interatomic distance in crystal")
+            if best_int is None or d2i < best_int:
+                best_int = d2i
+    for dx in range(-sx, sx + 1):
+        ox = dx * dp
+        for dy in range(-sy, sy + 1):
+            oy = dy * dp
+            for dz in range(-sz, sz + 1):
+                if dx < 0 or (dx == 0 and dy < 0) or (dx == 0 and dy == 0 and dz <= 0):
+                    continue
+                oz = dz * dp
+                for i in range(n):
+                    pi0, pi1, pi2 = p_int[i][0] - ox, p_int[i][1] - oy, p_int[i][2] - oz
+                    for j in range(n):
+                        v0, v1, v2 = p_int[j][0] - pi0, p_int[j][1] - pi1, p_int[j][2] - pi2
+                        d2i = m00 * v0 * v0 + m11 * v1 * v1 + m22 * v2 * v2 + m01_2 * v0 * v1 + m02_2 * v0 * v2 + m12_2 * v1 * v2
+                        if d2i <= 0:
+                            raise ValueError("Degenerate zero/negative interatomic distance in crystal")
+                        if best_int is None or d2i < best_int:
+                            best_int = d2i
+    if best_int is None:
+        raise ValueError("Empty crystal site list")
+    return Fraction(best_int, scale_den)
 
 
 def _crystal_radial_and_wl(cryst: dict, cutoff_d2: Fraction, wl_rounds: int, cell_span: int = 2) -> tuple:
     G = [[q_from(x) for x in row] for row in cryst["gram_matrix"]]
-    pts = [[q_from(x) for x in pt] for pt in cryst["sites"]]
+    pts, species = _parse_crystal_sites_and_species(cryst)
+    sx, sy, sz = _validate_gram_and_spans(G, pts, cutoff_d2, min_span=1)
+    (m00, m11, m22, m01_2, m02_2, m12_2), p_int, dp, scale_den = _scale_gram_and_pts_int(G, pts)
+    cut_int = (cutoff_d2.numerator * scale_den) // cutoff_d2.denominator
+    frac_cache = {}
+
     n = len(pts)
     adj = [[] for _ in range(n)]
+    dlists = [[] for _ in range(n)]
+    for i in range(n):
+        pi0, pi1, pi2 = p_int[i]
+        for j in range(i + 1, n):
+            v0, v1, v2 = p_int[j][0] - pi0, p_int[j][1] - pi1, p_int[j][2] - pi2
+            d2i = m00 * v0 * v0 + m11 * v1 * v1 + m22 * v2 * v2 + m01_2 * v0 * v1 + m02_2 * v0 * v2 + m12_2 * v1 * v2
+            if d2i <= cut_int:
+                d2 = frac_cache.get(d2i)
+                if d2 is None:
+                    d2 = Fraction(d2i, scale_den)
+                    frac_cache[d2i] = d2
+                dlists[i].append(d2 if species is None else (species[j], d2))
+                dlists[j].append(d2 if species is None else (species[i], d2))
+                adj[i].append((j, d2))
+                adj[j].append((i, d2))
+
+    for dx in range(-sx, sx + 1):
+        ox = dx * dp
+        for dy in range(-sy, sy + 1):
+            oy = dy * dp
+            for dz in range(-sz, sz + 1):
+                if dx < 0 or (dx == 0 and dy < 0) or (dx == 0 and dy == 0 and dz <= 0):
+                    continue
+                oz = dz * dp
+                for i in range(n):
+                    pi0, pi1, pi2 = p_int[i][0] - ox, p_int[i][1] - oy, p_int[i][2] - oz
+                    for j in range(n):
+                        v0, v1, v2 = p_int[j][0] - pi0, p_int[j][1] - pi1, p_int[j][2] - pi2
+                        d2i = m00 * v0 * v0 + m11 * v1 * v1 + m22 * v2 * v2 + m01_2 * v0 * v1 + m02_2 * v0 * v2 + m12_2 * v1 * v2
+                        if d2i <= cut_int:
+                            d2 = frac_cache.get(d2i)
+                            if d2 is None:
+                                d2 = Fraction(d2i, scale_den)
+                                frac_cache[d2i] = d2
+                            dlists[i].append(d2 if species is None else (species[j], d2))
+                            dlists[j].append(d2 if species is None else (species[i], d2))
+                            adj[i].append((j, d2))
+                            adj[j].append((i, d2))
+
     radial_shells = []
     for i in range(n):
-        dlist = []
-        for dx in range(-cell_span, cell_span + 1):
-            for dy in range(-cell_span, cell_span + 1):
-                for dz in range(-1, 2):
-                    for j in range(n):
-                        if i == j and dx == 0 and dy == 0 and dz == 0:
-                            continue
-                        v = [pts[j][0] + dx - pts[i][0], pts[j][1] + dy - pts[i][1], pts[j][2] + dz - pts[i][2]]
-                        d2 = _gram_dist2(v, G)
-                        if d2 <= cutoff_d2:
-                            dlist.append(d2)
-                            adj[i].append((j, d2))
-        radial_shells.append(tuple(sorted(Counter(dlist).items())))
+        shell_sig = tuple(sorted(Counter(dlists[i]).items()))
+        radial_shells.append(shell_sig if species is None else (species[i], shell_sig))
 
     radial_hist = Counter(radial_shells)
     radial_intensive = {k: Fraction(cnt, n) for k, cnt in radial_hist.items()}
 
-    colors = ["0"] * n
+    colors = ["0"] * n if species is None else [f"sp:{s}" for s in species]
     for _ in range(wl_rounds):
         next_colors = []
         for i in range(n):
@@ -969,43 +2197,166 @@ def _crystal_radial_and_wl(cryst: dict, cutoff_d2: Fraction, wl_rounds: int, cel
     return radial_intensive, wl_intensive, G, pts
 
 
-def _universal_cover_nb_loops_per_site(G: list, pts: list, bond_d2: Fraction, loop_len: int) -> Fraction:
+def _check_loewenstein_homoatomic_gram(
+    G: list, pts: list, species: list, forb_species: set, lo_d2: Fraction, hi_d2: Fraction, pair_id: str
+) -> None:
+    sx, sy, sz = _validate_gram_and_spans(G, pts, hi_d2, min_span=1)
+    (m00, m11, m22, m01_2, m02_2, m12_2), p_int, dp, scale_den = _scale_gram_and_pts_int(G, pts)
+    lo_num, lo_den = lo_d2.numerator, lo_d2.denominator
+    hi_num, hi_den = hi_d2.numerator, hi_d2.denominator
+    forb_idx = [i for i, sp in enumerate(species) if sp in forb_species]
+    for pos_a, i in enumerate(forb_idx):
+        sp_i = species[i]
+        pi0, pi1, pi2 = p_int[i]
+        for j in forb_idx[pos_a + 1 :]:
+            if species[j] != sp_i:
+                continue
+            v0, v1, v2 = p_int[j][0] - pi0, p_int[j][1] - pi1, p_int[j][2] - pi2
+            d2i = m00 * v0 * v0 + m11 * v1 * v1 + m22 * v2 * v2 + m01_2 * v0 * v1 + m02_2 * v0 * v2 + m12_2 * v1 * v2
+            if lo_num * scale_den <= d2i * lo_den and d2i * hi_den <= hi_num * scale_den:
+                raise ValueError(f"Loewenstein homoatomic `{sp_i}-{sp_i}` violation on `{pair_id}` at d^2={Fraction(d2i, scale_den)}")
+    for dx in range(-sx, sx + 1):
+        ox = dx * dp
+        for dy in range(-sy, sy + 1):
+            oy = dy * dp
+            for dz in range(-sz, sz + 1):
+                if dx < 0 or (dx == 0 and dy < 0) or (dx == 0 and dy == 0 and dz <= 0):
+                    continue
+                oz = dz * dp
+                for i in forb_idx:
+                    sp_i = species[i]
+                    pi0, pi1, pi2 = p_int[i][0] - ox, p_int[i][1] - oy, p_int[i][2] - oz
+                    for j in forb_idx:
+                        if species[j] != sp_i:
+                            continue
+                        v0, v1, v2 = p_int[j][0] - pi0, p_int[j][1] - pi1, p_int[j][2] - pi2
+                        d2i = m00 * v0 * v0 + m11 * v1 * v1 + m22 * v2 * v2 + m01_2 * v0 * v1 + m02_2 * v0 * v2 + m12_2 * v1 * v2
+                        if lo_num * scale_den <= d2i * lo_den and d2i * hi_den <= hi_num * scale_den:
+                            raise ValueError(f"Loewenstein homoatomic `{sp_i}-{sp_i}` violation on `{pair_id}` at d^2={Fraction(d2i, scale_den)}")
+
+
+def _universal_cover_nb_loops_per_site(
+    G: list, pts: list, bond_d2: Fraction, loop_len: int, species: list = None, bond_species: list = None
+):
+    if loop_len < 3 or loop_len > 16:
+        raise ValueError("nb_loop_per_site `loop_len` must lie in [3, 16]")
+    allowed_sp = None
+    hetero_pair = None
+    if bond_species is not None:
+        if species is None:
+            raise ValueError("nb_loop_per_site `bond_species` requires per-site `species` labels")
+        if not isinstance(bond_species, list) or not (1 <= len(bond_species) <= 16):
+            raise ValueError("nb_loop_per_site `bond_species` must be a non-empty list of species labels")
+        vocab = set(species)
+        for s in bond_species:
+            if not isinstance(s, str) or s not in vocab:
+                raise ValueError(f"nb_loop_per_site `bond_species` label {s!r} absent from crystal species")
+        allowed_sp = set(bond_species)
+        if len(bond_species) == 2 and bond_species[0] != bond_species[1]:
+            hetero_pair = {(bond_species[0], bond_species[1]), (bond_species[1], bond_species[0])}
+    sx, sy, sz = _validate_gram_and_spans(G, pts, bond_d2, min_span=1)
     n = len(pts)
     nbrs = [[] for _ in range(n)]
     for i in range(n):
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                for dz in (-1, 0, 1):
+        if allowed_sp is not None and species[i] not in allowed_sp:
+            continue
+        for dx in range(-sx, sx + 1):
+            for dy in range(-sy, sy + 1):
+                for dz in range(-sz, sz + 1):
                     for j in range(n):
+                        if allowed_sp is not None and species[j] not in allowed_sp:
+                            continue
+                        if hetero_pair is not None and (species[i], species[j]) not in hetero_pair:
+                            continue
                         if i == j and dx == 0 and dy == 0 and dz == 0:
                             continue
                         v = [pts[j][0] + dx - pts[i][0], pts[j][1] + dy - pts[i][1], pts[j][2] + dz - pts[i][2]]
                         if _gram_dist2(v, G) == bond_d2:
                             nbrs[i].append((j, dx, dy, dz))
-    half = loop_len // 2
-    tot = 0
-    for i0 in range(n):
-        dp = {}
-        for e_idx, (j, dx, dy, dz) in enumerate(nbrs[i0]):
-            dp[(e_idx, j, dx, dy, dz, i0, -dx, -dy, -dz)] = 1
-        for _ in range(2, half + 1):
-            ndp = {}
+    if species is None and loop_len % 2 == 0:
+        half = loop_len // 2
+        tot = 0
+        for i0 in range(n):
+            dp = {}
+            for e_idx, (j, dx, dy, dz) in enumerate(nbrs[i0]):
+                dp[(e_idx, j, dx, dy, dz, i0, -dx, -dy, -dz)] = 1
+            for _ in range(2, half + 1):
+                ndp = {}
+                for (e0, u, x, y, z, pu, pdx, pdy, pdz), c in dp.items():
+                    for (w, dx, dy, dz) in nbrs[u]:
+                        if w == pu and dx == pdx and dy == pdy and dz == pdz:
+                            continue
+                        k = (e0, w, x + dx, y + dy, z + dz, u, -dx, -dy, -dz)
+                        ndp[k] = ndp.get(k, 0) + c
+                dp = ndp
+            by_end = {}
             for (e0, u, x, y, z, pu, pdx, pdy, pdz), c in dp.items():
-                for (w, dx, dy, dz) in nbrs[u]:
+                by_end.setdefault((u, x, y, z), []).append((e0, pu, pdx, pdy, pdz, c))
+            for lst in by_end.values():
+                for e1, pu1, pdx1, pdy1, pdz1, c1 in lst:
+                    for e2, pu2, pdx2, pdy2, pdz2, c2 in lst:
+                        if e1 != e2 and not (pu1 == pu2 and pdx1 == pdx2 and pdy1 == pdy2 and pdz1 == pdz2):
+                            tot += c1 * c2
+        return Fraction(tot, n)
+
+    # General species-aware (or odd-length) rooted universal-cover non-backtracking loop profile
+    motif_counts = Counter()
+    for i0 in range(n):
+        sp0 = "0" if species is None else species[i0]
+        frontier = {}
+        for j, dx, dy, dz in nbrs[i0]:
+            sp_j = "0" if species is None else species[j]
+            key = (j, dx, dy, dz, i0, -dx, -dy, -dz, dx, dy, dz, (sp0, sp_j))
+            frontier[key] = frontier.get(key, 0) + 1
+        for step in range(2, loop_len + 1):
+            nxt = {}
+            for (u, x, y, z, pu, pdx, pdy, pdz, fx, fy, fz, seq), c in frontier.items():
+                for w, dx, dy, dz in nbrs[u]:
                     if w == pu and dx == pdx and dy == pdy and dz == pdz:
                         continue
-                    k = (e0, w, x + dx, y + dy, z + dz, u, -dx, -dy, -dz)
-                    ndp[k] = ndp.get(k, 0) + c
-            dp = ndp
-        by_end = {}
-        for (e0, u, x, y, z, pu, pdx, pdy, pdz), c in dp.items():
-            by_end.setdefault((u, x, y, z), []).append((e0, pu, pdx, pdy, pdz, c))
-        for lst in by_end.values():
-            for e1, pu1, pdx1, pdy1, pdz1, c1 in lst:
-                for e2, pu2, pdx2, pdy2, pdz2, c2 in lst:
-                    if e1 != e2 and not (pu1 == pu2 and pdx1 == pdx2 and pdy1 == pdy2 and pdz1 == pdz2):
-                        tot += c1 * c2
-    return Fraction(tot, n)
+                    nx, ny, nz = x + dx, y + dy, z + dz
+                    if step == loop_len:
+                        if w == i0 and nx == 0 and ny == 0 and nz == 0:
+                            # Ensure tail step does not reverse initial outgoing step
+                            if not (u == i0 and -dx == fx and -dy == fy and -dz == fz):
+                                motif_counts[seq] += c
+                    else:
+                        sp_w = "0" if species is None else species[w]
+                        nk = (w, nx, ny, nz, u, -dx, -dy, -dz, fx, fy, fz, seq + (sp_w,))
+                        nxt[nk] = nxt.get(nk, 0) + c
+            frontier = nxt
+    if species is None:
+        return Fraction(sum(motif_counts.values()), n)
+    return {seq: Fraction(cnt, n) for seq, cnt in motif_counts.items()}
+
+
+def _check_and_tally_white_dozen(
+    item_id: str,
+    horizon_ratio_sq: Fraction,
+    dnn_phys_A2: Fraction,
+    rc_phys_A2: Fraction,
+    raw_family: str,
+    local_tally: Counter,
+) -> str:
+    if horizon_ratio_sq < Fraction(121, 25):
+        raise ValueError(
+            f"White Dozen horizon ratio too shallow on `{item_id}`: "
+            f"(R_c/d_NN)^2 = {horizon_ratio_sq} < 121/25 (require R_c/d_NN >= 11/5)"
+        )
+    if not (Fraction(169, 100) <= dnn_phys_A2 <= Fraction(256, 25)):
+        raise ValueError(
+            f"Unphysical nearest-neighbor bond scale on `{item_id}`: "
+            f"d_NN^2 = {dnn_phys_A2} A^2 outside [1.30^2, 3.20^2] A^2"
+        )
+    if rc_phys_A2 < Fraction(36, 1):
+        raise ValueError(f"White Dozen physical cutoff R_c^2 = {rc_phys_A2} A^2 < 36 A^2 (6.0 A)")
+    fam = str(raw_family).strip().lower()
+    if not fam:
+        raise ValueError(f"White Dozen pair `{item_id}` missing `topology_family`")
+    local_tally[fam] += 1
+    if local_tally[fam] > 3:
+        raise ValueError(f"White Dozen diversity cap exceeded: >3 pairs in topology_family `{fam}`")
+    return fam
 
 
 def verify_blind_crystal_pair(cert: dict, topology_tally: Counter = None) -> dict:
@@ -1018,6 +2369,17 @@ def verify_blind_crystal_pair(cert: dict, topology_tally: Counter = None) -> dic
             raise ValueError("blind_crystal_pair cutoff or wl_rounds outside DoS bounds")
         if len(pair["crystal_a"]["sites"]) > MAX_CRYSTAL_SITES or len(pair["crystal_b"]["sites"]) > MAX_CRYSTAL_SITES:
             raise ValueError("Crystal site count exceeds DoS cap")
+
+        _pts_a_chk, sp_a = _parse_crystal_sites_and_species(pair["crystal_a"])
+        _pts_b_chk, sp_b = _parse_crystal_sites_and_species(pair["crystal_b"])
+        if (sp_a is None) != (sp_b is None):
+            raise ValueError(f"Pair `{pair['id']}` cannot mix species-labeled and unlabeled crystals")
+        if sp_a is not None:
+            stoich_a = {s: Fraction(c, len(sp_a)) for s, c in Counter(sp_a).items()}
+            stoich_b = {s: Fraction(c, len(sp_b)) for s, c in Counter(sp_b).items()}
+            if stoich_a != stoich_b:
+                raise ValueError(f"Pair `{pair['id']}` intensive stoichiometry mismatch: {stoich_a} != {stoich_b}")
+
         rad_a, wl_a, Ga, pts_a = _crystal_radial_and_wl(pair["crystal_a"], blind_d2, wl_rounds, cell_span=3)
         rad_b, wl_b, Gb, pts_b = _crystal_radial_and_wl(pair["crystal_b"], blind_d2, wl_rounds, cell_span=3)
         if rad_a != rad_b:
@@ -1025,63 +2387,89 @@ def verify_blind_crystal_pair(cert: dict, topology_tally: Counter = None) -> dic
         if pair.get("require_wl_blind", True) and wl_a != wl_b:
             raise ValueError(f"Pair `{pair['id']}` 1-WL message-passing colors differ at cutoff {blind_d2}")
 
+        if "forbid_homoatomic_species" in pair:
+            forb_raw = pair["forbid_homoatomic_species"]
+            if sp_a is None or not isinstance(forb_raw, list) or not forb_raw:
+                raise ValueError(f"Pair `{pair['id']}` `forbid_homoatomic_species` requires species-labeled sites")
+            forb_set = {str(s).strip() for s in forb_raw if isinstance(s, str) and str(s).strip()}
+            present_sp = set(sp_a)
+            if not forb_set or not forb_set.issubset(present_sp):
+                raise ValueError(f"Pair `{pair['id']}` `forbid_homoatomic_species` names absent species")
+            if "tt_bond_d2_range" in pair:
+                rng = pair["tt_bond_d2_range"]
+                if not isinstance(rng, list) or len(rng) != 2:
+                    raise ValueError(f"Pair `{pair['id']}` `tt_bond_d2_range` must be `[lo_d2, hi_d2]`")
+                lo_tt, hi_tt = q_from(rng[0]), q_from(rng[1])
+            elif "tt_bond_d2" in pair:
+                tt_raw = pair["tt_bond_d2"]
+                if isinstance(tt_raw, list) and len(tt_raw) == 2 and not all(isinstance(x, int) for x in tt_raw):
+                    lo_tt, hi_tt = q_from(tt_raw[0]), q_from(tt_raw[1])
+                else:
+                    lo_tt = hi_tt = q_from(tt_raw)
+            else:
+                raise ValueError(f"Pair `{pair['id']}` `forbid_homoatomic_species` requires `tt_bond_d2` or `tt_bond_d2_range`")
+            if not (Fraction(0, 1) < lo_tt <= hi_tt <= Fraction(500, 1)):
+                raise ValueError(f"Invalid `tt_bond_d2` window [{lo_tt}, {hi_tt}] on `{pair['id']}`")
+            _check_loewenstein_homoatomic_gram(Ga, pts_a, sp_a, forb_set, lo_tt, hi_tt, pair["id"])
+            _check_loewenstein_homoatomic_gram(Gb, pts_b, sp_b, forb_set, lo_tt, hi_tt, pair["id"])
+
         dnn_a = _min_nn_dist2(Ga, pts_a)
         dnn_b = _min_nn_dist2(Gb, pts_b)
         if dnn_a != dnn_b:
             raise ValueError(f"Nearest-neighbor bond mismatch on `{pair['id']}`: {dnn_a} != {dnn_b}")
         horizon_ratio_sq = blind_d2 / dnn_a
 
-        # White Dozen qualifying anti-cheese guards:
-        #   1. Dimensionless shell horizon R_c / d_NN >= 11/5 = 2.2 (horizon_ratio_sq >= 121/25)
-        #   2. Physical bond length d_NN in [13/10, 16/5] A (1.30..3.20 A) AND R_c >= 6 A
-        #   3. Explicit `topology_family` capped at <= 3 pairs per parent topology across the suite
         if pair.get("qualifies_white_dozen", False):
-            if horizon_ratio_sq < Fraction(121, 25):
-                raise ValueError(
-                    f"White Dozen horizon ratio too shallow on `{pair['id']}`: "
-                    f"(R_c/d_NN)^2 = {horizon_ratio_sq} < 121/25 (require R_c/d_NN >= 11/5)"
-                )
             scale_A = q_from(pair["physical_scale_angstrom"])
-            dnn_phys_A2 = dnn_a * scale_A * scale_A
-            rc_phys_A2 = blind_d2 * scale_A * scale_A
-            if not (Fraction(169, 100) <= dnn_phys_A2 <= Fraction(256, 25)):
-                raise ValueError(
-                    f"Unphysical nearest-neighbor bond scale on `{pair['id']}`: "
-                    f"d_NN^2 = {dnn_phys_A2} A^2 outside [1.30^2, 3.20^2] A^2"
-                )
-            if rc_phys_A2 < Fraction(36, 1):
-                raise ValueError(f"White Dozen physical cutoff R_c^2 = {rc_phys_A2} A^2 < 36 A^2 (6.0 A)")
-            fam = str(pair.get("topology_family", "")).strip().lower()
-            if not fam:
-                raise ValueError(f"White Dozen pair `{pair['id']}` missing `topology_family`")
-            local_tally[fam] += 1
-            if local_tally[fam] > 3:
-                raise ValueError(f"White Dozen diversity cap exceeded: >3 pairs in topology_family `{fam}`")
+            _check_and_tally_white_dozen(
+                pair["id"],
+                horizon_ratio_sq,
+                dnn_a * scale_A * scale_A,
+                blind_d2 * scale_A * scale_A,
+                pair.get("topology_family", ""),
+                local_tally,
+            )
 
         sep = pair["separator"]
         if sep["kind"] == "nb_loop_per_site":
             bond_d2 = q_from(sep["bond_d2"])
-            L = int(sep["loop_len"])
-            la = _universal_cover_nb_loops_per_site(Ga, pts_a, bond_d2, L)
-            lb = _universal_cover_nb_loops_per_site(Gb, pts_b, bond_d2, L)
+            L = _as_bounded_int(sep["loop_len"], "loop_len")
+            bsp = sep.get("bond_species")
+            la = _universal_cover_nb_loops_per_site(Ga, pts_a, bond_d2, L, species=sp_a, bond_species=bsp)
+            lb = _universal_cover_nb_loops_per_site(Gb, pts_b, bond_d2, L, species=sp_b, bond_species=bsp)
             if la == lb:
                 raise ValueError(f"Pair `{pair['id']}` did NOT separate on {L}-loops")
-            sep_val = f"nb_{L}_loops_per_site:{la}!={lb}"
+            sep_val = f"nb_{L}_loops_per_site:{la}!={lb}" if sp_a is None else f"nb_{L}_species_loops:split_verified"
         elif sep["kind"] == "beyond_cutoff_radial":
             sep_d2 = q_from(sep["sep_cutoff_d2"])
+            if not (blind_d2 < sep_d2 <= Fraction(500, 1)):
+                raise ValueError(f"Invalid `sep_cutoff_d2` {sep_d2} on `{pair['id']}`")
             ra2, _, _, _ = _crystal_radial_and_wl(pair["crystal_a"], sep_d2, 1, cell_span=3)
             rb2, _, _, _ = _crystal_radial_and_wl(pair["crystal_b"], sep_d2, 1, cell_span=3)
             if ra2 == rb2:
                 raise ValueError(f"Pair `{pair['id']}` did NOT separate at outer cutoff {sep_d2}")
             sep_val = f"outer_d2_{sep_d2}:split_verified"
+        elif sep["kind"] == "beyond_cutoff_wl":
+            sep_d2 = q_from(sep["sep_cutoff_d2"])
+            sep_wl = _as_bounded_int(sep.get("wl_rounds", wl_rounds), "sep_wl_rounds")
+            if not (blind_d2 < sep_d2 <= Fraction(500, 1) and 1 <= sep_wl <= MAX_WL_ROUNDS):
+                raise ValueError(f"Invalid `beyond_cutoff_wl` parameters on `{pair['id']}`")
+            ra2, wa2, _, _ = _crystal_radial_and_wl(pair["crystal_a"], sep_d2, sep_wl, cell_span=3)
+            rb2, wb2, _, _ = _crystal_radial_and_wl(pair["crystal_b"], sep_d2, sep_wl, cell_span=3)
+            if ra2 == rb2 and wa2 == wb2:
+                raise ValueError(f"Pair `{pair['id']}` did NOT separate in {sep_wl}-WL at outer cutoff {sep_d2}")
+            sep_val = f"outer_wl{sep_wl}_d2_{sep_d2}:split_verified"
         else:
             raise ValueError(f"Unknown separator kind `{sep['kind']}`")
-        verified_pairs.append({
+        rec = {
             "id": pair["id"],
             "blind_d2": str(blind_d2),
             "rc_over_dnn_sq": str(horizon_ratio_sq),
             "separator": sep_val,
-        })
+        }
+        if sp_a is not None:
+            rec["species"] = sorted(set(sp_a))
+        verified_pairs.append(rec)
     return {"pairs_verified": verified_pairs}
 
 
@@ -1095,7 +2483,10 @@ def _extract_balls_grid(atoms: list, box: tuple, max_r2: int, sp_map: dict) -> l
     z_buckets = [[] for _ in range(Lz)]
     parsed = []
     for idx, row in enumerate(atoms):
-        sp, q_val, x, y, z = row[0], q_from(row[1]), int(row[2]), int(row[3]), int(row[4])
+        if not isinstance(row[0], str) or not row[0]:
+            raise ValueError(f"Atom {idx} species must be non-empty string")
+        sp, q_val = row[0], q_from(row[1])
+        x, y, z = _as_bounded_int(row[2], "atom_x"), _as_bounded_int(row[3], "atom_y"), _as_bounded_int(row[4], "atom_z")
         if not (0 <= x < Lx and 0 <= y < Ly and 0 <= z < Lz):
             raise ValueError(f"Atom {idx} outside box {box}: {(x, y, z)}")
         sid = sp_map[sp]
@@ -1218,100 +2609,366 @@ def _check_forbidden_homoatomic_tt(balls: list, atoms: list, forbidden_species: 
     return violations
 
 
-def _carry_prefix_variance(atoms: list, n_layers: int, layer_height_grid: int, charge_quantum: Fraction) -> Fraction:
+def _so3_continuous_ball_canonical_hash(sid_i: int, full_nbrs: list) -> str:
+    """Exact zero-float continuous SO(3) canonical digest of a 3D Euclidean atom-centered ball.
+
+    Handles Rank 0 (empty), Rank 1 (1D collinear up to 180-deg flip in SO(3)), and Rank >= 2
+    (2D/3D right-handed orthogonal integer frame e1 = u1, e3 = u1 x u2, e2 = e3 x u1, which
+    uniquely determines Q in continuous SO(3) without floating-point arithmetic). Groups shells
+    by SO(3)-invariant `(r2, sid_j)` keys, orders by `(len(grp), r2, sid_j)`, prunes multiple
+    candidate frames on an SO(3)-invariant inner `r2` shell boundary, and packs projected tuples
+    injectively into 128-bit non-negative integers.
+    """
+    if not full_nbrs:
+        return hashlib.sha256(f"R0|{sid_i}".encode("utf-8")).hexdigest()[:24]
+
+    by_shell = {}
+    for item in full_nbrs:
+        k = (item[0], item[4])
+        grp = by_shell.get(k)
+        if grp is None:
+            by_shell[k] = [item]
+        else:
+            grp.append(item)
+
+    shells = sorted(by_shell.items(), key=lambda kv: (len(kv[1]), kv[0][0], kv[0][1]))
+    s1_key, s1 = shells[0]
+    s2_found = None
+    for s_key, s_grp in shells:
+        noncol = []
+        for u1 in s1:
+            u1x, u1y, u1z = u1[1], u1[2], u1[3]
+            for u2 in s_grp:
+                u2x, u2y, u2z = u2[1], u2[2], u2[3]
+                cx = u1y * u2z - u1z * u2y
+                cy = u1z * u2x - u1x * u2z
+                cz = u1x * u2y - u1y * u2x
+                if cx != 0 or cy != 0 or cz != 0:
+                    dot12 = u1x * u2x + u1y * u2y + u1z * u2z
+                    noncol.append((dot12, u1, u2, (cx, cy, cz)))
+        if noncol:
+            s2_found = (s_key, noncol)
+            break
+
+    bias = 536870912
+    if s2_found is None:
+        n1 = s1_key[0]
+        best_line = None
+        for u1 in s1:
+            u1x, u1y, u1z = u1[1], u1[2], u1[3]
+            proj = sorted(
+                (r2 << 42) | (sj << 30) | (vx * u1x + vy * u1y + vz * u1z + bias)
+                for r2, vx, vy, vz, sj in full_nbrs
+            )
+            if best_line is None or proj < best_line:
+                best_line = proj
+        hdr = f"R1|{sid_i}|{n1}|".encode("utf-8")
+        raw = b"".join(x.to_bytes(8, "big") for x in best_line)
+        return hashlib.sha256(hdr + raw).hexdigest()[:24]
+
+    s2_key, noncol = s2_found
+    min_dot = min(item[0] for item in noncol)
+    cand_frames = [item for item in noncol if item[0] == min_dot]
+    n1 = s1_key[0]
+    n2 = s2_key[0]
+    n3 = n1 * n2 - min_dot * min_dot
+    hdr = f"R3|{sid_i}|{s1_key}|{s2_key}|{min_dot}|{n3}|".encode("utf-8")
+
+    n_tot = len(full_nbrs)
+    if len(cand_frames) > 1 and n_tot > 48:
+        pref_r2 = full_nbrs[47][0]
+        pref_end = 48
+        while pref_end < n_tot and full_nbrs[pref_end][0] == pref_r2:
+            pref_end += 1
+        if pref_end < n_tot:
+            pref_slice = full_nbrs[:pref_end]
+            best_pref = None
+            kept = []
+            for frm in cand_frames:
+                _dot12, u1, _u2, (e3x, e3y, e3z) = frm
+                e1x, e1y, e1z = u1[1], u1[2], u1[3]
+                e2x = e3y * e1z - e3z * e1y
+                e2y = e3z * e1x - e3x * e1z
+                e2z = e3x * e1y - e3y * e1x
+                p_list = [
+                    (r2 << 102)
+                    | (sj << 90)
+                    | ((vx * e1x + vy * e1y + vz * e1z + bias) << 60)
+                    | ((vx * e2x + vy * e2y + vz * e2z + bias) << 30)
+                    | (vx * e3x + vy * e3y + vz * e3z + bias)
+                    for r2, vx, vy, vz, sj in pref_slice
+                ]
+                p_list.sort()
+                if best_pref is None or p_list < best_pref:
+                    best_pref = p_list
+                    kept = [(frm, p_list)]
+                elif p_list == best_pref:
+                    kept.append((frm, p_list))
+            tail_slice = full_nbrs[pref_end:]
+            best_img = None
+            for frm, p_head in kept:
+                _dot12, u1, _u2, (e3x, e3y, e3z) = frm
+                e1x, e1y, e1z = u1[1], u1[2], u1[3]
+                e2x = e3y * e1z - e3z * e1y
+                e2y = e3z * e1x - e3x * e1z
+                e2z = e3x * e1y - e3y * e1x
+                p_tail = [
+                    (r2 << 102)
+                    | (sj << 90)
+                    | ((vx * e1x + vy * e1y + vz * e1z + bias) << 60)
+                    | ((vx * e2x + vy * e2y + vz * e2z + bias) << 30)
+                    | (vx * e3x + vy * e3y + vz * e3z + bias)
+                    for r2, vx, vy, vz, sj in tail_slice
+                ]
+                p_tail.sort()
+                full_list = p_head + p_tail
+                if best_img is None or full_list < best_img:
+                    best_img = full_list
+            raw = b"".join(x.to_bytes(16, "big") for x in best_img)
+            return hashlib.sha256(hdr + raw).hexdigest()[:24]
+
+    best_img = None
+    for _dot12, u1, _u2, (e3x, e3y, e3z) in cand_frames:
+        e1x, e1y, e1z = u1[1], u1[2], u1[3]
+        e2x = e3y * e1z - e3z * e1y
+        e2y = e3z * e1x - e3x * e1z
+        e2z = e3x * e1y - e3y * e1x
+        proj = [
+            (r2 << 102)
+            | (sj << 90)
+            | ((vx * e1x + vy * e1y + vz * e1z + bias) << 60)
+            | ((vx * e2x + vy * e2y + vz * e2z + bias) << 30)
+            | (vx * e3x + vy * e3y + vz * e3z + bias)
+            for r2, vx, vy, vz, sj in full_nbrs
+        ]
+        proj.sort()
+        if best_img is None or proj < best_img:
+            best_img = proj
+    raw = b"".join(x.to_bytes(16, "big") for x in best_img)
+    return hashlib.sha256(hdr + raw).hexdigest()[:24]
+
+def _so3_continuous_ball_multiset_digest(balls: list, r2_cut: int) -> Counter:
+    counts = Counter()
+    for sid_i, nbrs in balls:
+        end_idx = 0
+        n_tot = len(nbrs)
+        while end_idx < n_tot and nbrs[end_idx][0] <= r2_cut:
+            end_idx += 1
+        counts[_so3_continuous_ball_canonical_hash(sid_i, nbrs[:end_idx])] += 1
+    return counts
+
+
+def _carry_prefix_variance_axis(
+    atoms: list,
+    axis: int,
+    n_layers: int,
+    layer_height_grid: int,
+    charge_quantum: Fraction,
+) -> Fraction:
     layer_q = [Fraction(0, 1) for _ in range(n_layers)]
+    coord_idx = 2 + axis
     for row in atoms:
         q_val = q_from(row[1])
-        z = int(row[4])
-        k = z // layer_height_grid
+        c_val = _as_bounded_int(row[coord_idx], "atom_coord")
+        k = c_val // layer_height_grid
         layer_q[k] += q_val
     if sum(layer_q) != Fraction(0, 1):
         raise ValueError("Crystal supercell is not globally charge-neutral")
     phi = []
     cur = Fraction(0, 1)
     for lq in layer_q:
-        step = lq / charge_quantum
-        cur += step
+        cur += lq / charge_quantum
         phi.append(cur)
     mean_phi = sum(phi) / Fraction(n_layers, 1)
     return sum((p - mean_phi) * (p - mean_phi) for p in phi)
 
 
-def verify_so3_ewald_carry_pair(cert: dict) -> dict:
-    box = tuple(int(x) for x in cert["box_grid"])
+def _carry_prefix_variance(atoms: list, n_layers: int, layer_height_grid: int, charge_quantum: Fraction) -> Fraction:
+    return _carry_prefix_variance_axis(atoms, 2, n_layers, layer_height_grid, charge_quantum)
+
+
+def _k0_unit_plane_sorted_spectrum_eV(
+    atoms: list,
+    box: tuple,
+    grid_scale_A: Fraction,
+    pi_lo: Fraction,
+    ke_lo: Fraction,
+) -> tuple:
+    """Exact G_perp = 0 reciprocal-line Coulomb term (2*pi*k_e/A_perp) * int (sigma - mean)^2 du
+    evaluated over unit grid planes (h = 1) along each box axis u in {0, 1, 2}, sorted ascending.
+    Matches the direct reciprocal line sum identically on arbitrary orthorhombic boxes [Lx, Ly, Lz]
+    and removes axis-relabeling artifacts and n_layers/layer_height_grid dependence.
+    """
+    ax_len = [Fraction(box[u], 1) * grid_scale_A for u in range(3)]
+    vol_A3 = ax_len[0] * ax_len[1] * ax_len[2]
+    terms = []
+    for u in range(3):
+        lu = box[u]
+        plane_q = [Fraction(0, 1) for _ in range(lu)]
+        c_idx = 2 + u
+        for row in atoms:
+            plane_q[_as_bounded_int(row[c_idx], "atom_coord")] += q_from(row[1])
+        if sum(plane_q) != Fraction(0, 1):
+            raise ValueError("Crystal supercell is not globally charge-neutral")
+        run = Fraction(0, 1)
+        pref = []
+        for pq in plane_q:
+            run += pq
+            pref.append(run)
+        mean_p = sum(pref) / Fraction(lu, 1)
+        var_planes = sum((p - mean_p) * (p - mean_p) for p in pref)
+        area_perp = vol_A3 / ax_len[u]
+        e_u = (Fraction(2, 1) * pi_lo * ke_lo * grid_scale_A / area_perp) * var_planes
+        terms.append(e_u)
+    return tuple(sorted(terms))
+
+
+def verify_so3_ewald_carry_pair(cert: dict, topology_tally: Counter = None) -> dict:
+    local_tally = topology_tally if topology_tally is not None else Counter()
+    if not isinstance(cert.get("box_grid"), list) or len(cert["box_grid"]) != 3:
+        raise ValueError("box_grid must be a 3-integer list [Lx, Ly, Lz]")
+    box = tuple(_as_bounded_int(x, "box_grid") for x in cert["box_grid"])
     grid_scale_A = q_from(cert["grid_scale_angstrom"])
-    blind_r2 = int(cert["blind_r2"])
-    break_r2 = int(cert["break_r2"])
-    if not (0 < blind_r2 < break_r2 <= MAX_SO3_BREAK_R2) or any(not (1 <= b <= 128) for b in box):
+    if grid_scale_A <= Fraction(0, 1):
+        raise ValueError("grid_scale_angstrom must be > 0")
+    blind_r2 = _as_bounded_int(cert["blind_r2"], "blind_r2")
+    break_r2 = _as_bounded_int(cert["break_r2"], "break_r2")
+    if (
+        not (0 < blind_r2 < break_r2 <= MAX_SO3_BREAK_R2)
+        or any(not (1 <= b <= 256) for b in box)
+        or (box[0] * box[1] * box[2] > 262144)
+    ):
         raise ValueError("so3_ewald_carry_pair box or break_r2 outside DoS bounds")
 
     atoms_a = cert["crystal_a"]["atoms"]
     atoms_b = cert["crystal_b"]["atoms"]
-    if len(atoms_a) > MAX_SO3_ATOMS or len(atoms_a) != len(atoms_b):
-        raise ValueError("Atom count mismatch between Crystal A and Crystal B")
+    if not atoms_a or len(atoms_a) > MAX_SO3_ATOMS or len(atoms_a) != len(atoms_b):
+        raise ValueError("Atom count mismatch or out of bounds between Crystal A and Crystal B")
 
     sp_list = sorted({row[0] for row in atoms_a} | {row[0] for row in atoms_b})
     sp_map = {s: idx for idx, s in enumerate(sp_list)}
-    if Counter(row[0] for row in atoms_a) != Counter(row[0] for row in atoms_b):
-        raise ValueError("Stoichiometry mismatch between Crystal A and Crystal B")
-
     balls_a = _extract_balls_grid(atoms_a, box, break_r2, sp_map)
     balls_b = _extract_balls_grid(atoms_b, box, break_r2, sp_map)
+    if Counter(row[0] for row in atoms_a) != Counter(row[0] for row in atoms_b):
+        raise ValueError("Stoichiometry mismatch between Crystal A and Crystal B")
+    if Counter((row[0], q_from(row[1])) for row in atoms_a) != Counter((row[0], q_from(row[1])) for row in atoms_b):
+        raise ValueError("Species/charge multiset mismatch between Crystal A and Crystal B")
 
-    tt_r2 = int(cert["tt_bond_r2"])
+    # Reject exact duplicate coordinates inside the box:
+    if len({(int(r[2]), int(r[3]), int(r[4])) for r in atoms_a}) != len(atoms_a):
+        raise ValueError("Duplicate atom coordinates in Crystal A")
+    if len({(int(r[2]), int(r[3]), int(r[4])) for r in atoms_b}) != len(atoms_b):
+        raise ValueError("Duplicate atom coordinates in Crystal B")
+
+    tt_r2 = _as_bounded_int(cert["tt_bond_r2"], "tt_bond_r2")
     forb_sp = set(cert.get("forbid_homoatomic_tt_species", []))
     if forb_sp:
+        if any(s not in sp_map for s in forb_sp):
+            raise ValueError("forbid_homoatomic_tt_species references absent species")
         va = _check_forbidden_homoatomic_tt(balls_a, atoms_a, forb_sp, tt_r2, sp_map)
         vb = _check_forbidden_homoatomic_tt(balls_b, atoms_b, forb_sp, tt_r2, sp_map)
         if va != 0 or vb != 0:
             raise ValueError(f"Homoatomic T-O-T violation detected (va={va}, vb={vb})")
 
-    ms_a_blind = _so3_ball_multiset_digest(balls_a, blind_r2)
-    ms_b_blind = _so3_ball_multiset_digest(balls_b, blind_r2)
-    if ms_a_blind != ms_b_blind:
-        raise ValueError(f"All-atom SO(3) 3D ball congruence FAILED at r^2={blind_r2}")
-
-    ms_a_break = _so3_ball_multiset_digest(balls_a, break_r2)
-    ms_b_break = _so3_ball_multiset_digest(balls_b, break_r2)
-    if ms_a_break == ms_b_break:
-        raise ValueError(f"Crystals failed to split in SO(3) 3D balls at r^2={break_r2}")
+    # Require cubic O_h^+ AND continuous SO(3) congruence at blind_r2, and continuous SO(3) split at break_r2:
+    if _so3_ball_multiset_digest(balls_a, blind_r2) != _so3_ball_multiset_digest(balls_b, blind_r2):
+        raise ValueError(f"All-atom cubic SO(3) 3D ball congruence FAILED at r^2={blind_r2}")
+    if _so3_continuous_ball_multiset_digest(balls_a, blind_r2) != _so3_continuous_ball_multiset_digest(balls_b, blind_r2):
+        raise ValueError(f"All-atom continuous SO(3) 3D ball congruence FAILED at r^2={blind_r2}")
+    if _so3_continuous_ball_multiset_digest(balls_a, break_r2) == _so3_continuous_ball_multiset_digest(balls_b, break_r2):
+        raise ValueError(f"Crystals failed to split under exact continuous SO(3) 3D ball congruence at r^2={break_r2}")
 
     claimed_min_A = q_from(cert["claimed_min_blind_angstrom"])
     actual_r2_A2 = Fraction(blind_r2, 1) * grid_scale_A * grid_scale_A
     if actual_r2_A2 < claimed_min_A * claimed_min_A:
         raise ValueError(f"Blind radius squared {actual_r2_A2} below claimed ({claimed_min_A})^2")
 
-    n_layers = int(cert["n_layers"])
-    layer_h = int(cert["layer_height_grid"])
-    q_quant = q_from(cert["layer_charge_quantum"])
-    var_a = _carry_prefix_variance(atoms_a, n_layers, layer_h, q_quant)
-    var_b = _carry_prefix_variance(atoms_b, n_layers, layer_h, q_quant)
-    delta_var = var_b - var_a
-    if delta_var != q_from(cert["claimed_delta_carry_variance"]):
-        raise ValueError(f"Carry-prefix variance split {delta_var} != claimed {cert['claimed_delta_carry_variance']}")
+    # Optional legacy binned carry-variance check (verified strictly whenever supplied):
+    var_a_str, var_b_str, dvar_str = None, None, None
+    if "n_layers" in cert or "claimed_delta_carry_variance" in cert:
+        n_layers = _as_bounded_int(cert["n_layers"], "n_layers")
+        layer_h = _as_bounded_int(cert["layer_height_grid"], "layer_height_grid")
+        if n_layers < 1 or layer_h < 1 or n_layers * layer_h != box[2]:
+            raise ValueError(f"Invalid layer partition: n_layers={n_layers} * layer_height_grid={layer_h} != Lz={box[2]}")
+        q_quant = q_from(cert.get("layer_charge_quantum", "1"))
+        if q_quant <= Fraction(0, 1):
+            raise ValueError("layer_charge_quantum must be > 0")
+        var_a = _carry_prefix_variance(atoms_a, n_layers, layer_h, q_quant)
+        var_b = _carry_prefix_variance(atoms_b, n_layers, layer_h, q_quant)
+        delta_var = var_b - var_a
+        if "claimed_delta_carry_variance" in cert and delta_var != q_from(cert["claimed_delta_carry_variance"]):
+            raise ValueError(f"Carry-prefix variance split {delta_var} != claimed {cert['claimed_delta_carry_variance']}")
+        var_a_str, var_b_str, dvar_str = str(var_a), str(var_b), str(delta_var)
+
+    # Referee-pinned screening floor (eps_r >= 4), threshold floor (>= 25 meV), and DERIVED charged-atom count:
+    eps_screen = q_from(cert.get("dielectric_screening_eps_r", "4"))
+    if eps_screen < Fraction(4, 1):
+        raise ValueError(f"dielectric_screening_eps_r={eps_screen} below referee minimum 4")
+    min_req_meV = q_from(cert.get("min_screened_meV_per_dopant", "25"))
+    if min_req_meV < Fraction(25, 1):
+        raise ValueError(f"min_screened_meV_per_dopant={min_req_meV} below referee minimum 25 meV")
+
+    charged_sp_counts = Counter(row[0] for row in atoms_a if q_from(row[1]) != Fraction(0, 1))
+    derived_charged_count = sum(charged_sp_counts.values())
+    if derived_charged_count == 0:
+        raise ValueError("No nonzero formal charges present in so3_ewald_carry_pair")
+    if "reference_dopant_count" in cert:
+        sup_ref = _as_bounded_int(cert["reference_dopant_count"], "reference_dopant_count")
+        valid_ref_counts = set(charged_sp_counts.values()) | {derived_charged_count}
+        if sup_ref not in valid_ref_counts or sup_ref * 20 < len(atoms_a):
+            raise ValueError(
+                f"reference_dopant_count={sup_ref} must match a nonzero-charge species stoichiometry "
+                f"(or total charged count {derived_charged_count}) representing >= 5% of cell atoms"
+            )
+        denom_sites = sup_ref
+    else:
+        denom_sites = derived_charged_count
 
     pi_lo = Fraction(3141592653, 1000000000)
     ke_lo = Fraction(14399645, 1000000)
-    a_perp_A = Fraction(box[0], 1) * grid_scale_A
-    ewald_coeff_lo_eV = (Fraction(2, 1) * pi_lo * ke_lo / a_perp_A) * (q_quant * q_quant)
-    dE_vac_lo_meV = abs(delta_var) * ewald_coeff_lo_eV * Fraction(1000, 1) - Fraction(1, 1)
-    eps_screen = q_from(cert.get("dielectric_screening_eps_r", "4"))
-    n_ref_sites = int(cert["reference_dopant_count"])
-    dE_scr_per_site_lo_meV = (dE_vac_lo_meV / eps_screen) / Fraction(n_ref_sites, 1)
-    min_req_meV = q_from(cert.get("min_screened_meV_per_dopant", "25"))
-    if dE_scr_per_site_lo_meV < min_req_meV:
-        raise ValueError(f"Screened Ewald split {dE_scr_per_site_lo_meV} meV below required {min_req_meV} meV")
+    spec_a = _k0_unit_plane_sorted_spectrum_eV(atoms_a, box, grid_scale_A, pi_lo, ke_lo)
+    spec_b = _k0_unit_plane_sorted_spectrum_eV(atoms_b, box, grid_scale_A, pi_lo, ke_lo)
+    diff_k0_eV = sum(abs(eb - ea) for ea, eb in zip(spec_a, spec_b))
+    k0_vac_meV = diff_k0_eV * Fraction(1000, 1) - Fraction(1, 1)
+    k0_slab_term_meV = (k0_vac_meV / eps_screen) / Fraction(denom_sites, 1)
+    if k0_slab_term_meV < min_req_meV:
+        raise ValueError(f"k0_slab_term_meV={k0_slab_term_meV} below required {min_req_meV} meV (charged_sites={denom_sites})")
 
-    return {
+    out = {
         "n_atoms": len(atoms_a),
+        "n_charged_atoms": derived_charged_count,
         "blind_r2": blind_r2,
         "break_r2": break_r2,
         "min_blind_A_certified": str(claimed_min_A),
-        "var_phi_a": str(var_a),
-        "var_phi_b": str(var_b),
-        "delta_carry_var": str(delta_var),
-        "screened_meV_per_dopant_floor": str(int(dE_scr_per_site_lo_meV)),
+        "k0_slab_term_meV": str(int(k0_slab_term_meV)),
+        "screened_meV_per_dopant_floor": str(int(k0_slab_term_meV)),
     }
+    if dvar_str is not None:
+        out["var_phi_a"] = var_a_str
+        out["var_phi_b"] = var_b_str
+        out["delta_carry_var"] = dvar_str
+
+    if cert.get("qualifies_white_dozen", False):
+        if any(not nbrs for _sid, nbrs in balls_a) or any(not nbrs for _sid, nbrs in balls_b):
+            raise ValueError("Disconnected atom without neighbors within break_r2 in White Dozen pair")
+        dnn_r2_a = min(nbrs[0][0] for _sid, nbrs in balls_a)
+        dnn_r2_b = min(nbrs[0][0] for _sid, nbrs in balls_b)
+        if dnn_r2_a <= 0 or dnn_r2_a != dnn_r2_b:
+            raise ValueError(f"Nearest-neighbor r^2 mismatch in White Dozen SO(3) pair: {dnn_r2_a} != {dnn_r2_b}")
+        horizon_ratio_sq = Fraction(blind_r2, dnn_r2_a)
+        dnn_phys_A2 = Fraction(dnn_r2_a, 1) * grid_scale_A * grid_scale_A
+        fam = _check_and_tally_white_dozen(
+            str(cert.get("id", "so3_ewald_carry_pair")),
+            horizon_ratio_sq,
+            dnn_phys_A2,
+            actual_r2_A2,
+            cert.get("topology_family", ""),
+            local_tally,
+        )
+        out["qualifies_white_dozen"] = True
+        out["topology_family"] = fam
+        out["rc_over_dnn_sq"] = str(horizon_ratio_sq)
+    return out
 
 
 DISPATCH = {
@@ -1327,12 +2984,12 @@ def verify_file(path: Path, topology_tally: Counter = None) -> dict:
     if st.st_size > MAX_CERT_BYTES:
         raise ValueError(f"Certificate `{path.name}` size {st.st_size} exceeds {MAX_CERT_BYTES}-byte DoS cap")
     raw_bytes = path.read_bytes()
-    cert = json.loads(raw_bytes.decode("utf-8"))
+    cert = _strict_json_loads(raw_bytes.decode("utf-8"))
     kind = cert.get("kind")
     if kind not in DISPATCH:
         raise ValueError(f"Unsupported `.cert.json` kind: {kind!r}")
-    if kind == "blind_crystal_pair":
-        res = verify_blind_crystal_pair(cert, topology_tally=topology_tally)
+    if kind in ("blind_crystal_pair", "so3_ewald_carry_pair"):
+        res = DISPATCH[kind](cert, topology_tally=topology_tally)
     else:
         res = DISPATCH[kind](cert)
     return {
@@ -1389,7 +3046,7 @@ def main(argv: list) -> int:
         idx = argv.index("--verify-vault")
         vault_path = Path(argv[idx + 1])
         witness_path = Path(argv[idx + 2])
-        vault = json.loads(vault_path.read_text(encoding="utf-8"))
+        vault = _strict_json_loads(vault_path.read_text(encoding="utf-8"))
         raw_bytes = witness_path.read_bytes()
         raw_sha = hashlib.sha256(raw_bytes).hexdigest()
         matched_slot = None
@@ -1399,7 +3056,7 @@ def main(argv: list) -> int:
                 break
         if matched_slot is None:
             raise SystemExit(f"VAULT_MISMATCH: witness sha256={raw_sha} not found in {vault_path.name}")
-        doc = json.loads(raw_bytes.decode("utf-8"))
+        doc = _strict_json_loads(raw_bytes.decode("utf-8"))
         if "kind" in doc:
             w_res = verify_file(witness_path)
             payload_info = json.dumps(w_res["result"], sort_keys=True)

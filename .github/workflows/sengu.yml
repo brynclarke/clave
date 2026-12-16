@@ -7,18 +7,12 @@ on:
 
 jobs:
   verify-certificates-and-clean-lot:
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - python-version: '3.9'
-            os: ubuntu-24.04
-          - python-version: '3.11'
-            os: ubuntu-latest
-          - python-version: '3.12'
-            os: ubuntu-latest
+        python-version: ['3.9', '3.11', '3.12']
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python ${{ matrix.python-version }} (stdlib only — zero pip packages)

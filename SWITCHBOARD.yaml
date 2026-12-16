@@ -10,6 +10,9 @@ tracks:
       - examples/mint_carry_crossover.py
       - examples/mint_pesp_cycle_dual.py
       - examples/mint_blind_crystal_pair.py
+      - examples/mint_syracuse_prefix_cover.py
+      - examples/mint_quartz_polytype_pair.py
+      - examples/mint_spinel_exchange_twins.py
       - referee/verify_white.py
       - tests/test_verify_white.py
   cold_calibration:
