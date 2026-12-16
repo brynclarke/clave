@@ -1866,19 +1866,20 @@ def verify_syracuse_wedge_rational(cert: dict) -> dict:
         if not (lo1_curr > hit_curr):
             raise ValueError(f"At n_*={n_star} for q={q}, rival seed {c_rival} lower bound not strictly above q-2 upper bound")
 
-        if not item.get("allow_unverified_intervals_never", False):
-            true_r = _certify_wedge_int128_from_scratch(q, n_star, c_rival)
-            true_t = _certify_wedge_int128_from_scratch(q, n_star, q - 2)
-            for (c_lo, c_hi), (t_lo, t_hi), tag in [
-                ((lo1_prev, hi1_prev), true_r[n_star - 1], f"q={q},n={n_star-1},c={c_rival}"),
-                ((lot_prev, hit_prev), true_t[n_star - 1], f"q={q},n={n_star-1},c={q-2}"),
-                ((lo1_curr, hi1_curr), true_r[n_star], f"q={q},n={n_star},c={c_rival}"),
-                ((lot_curr, hit_curr), true_t[n_star], f"q={q},n={n_star},c={q-2}"),
-            ]:
-                if not (c_lo <= t_lo and t_hi <= c_hi):
-                    raise ValueError(f"FORGED_INTERVAL on {tag}: caller [{c_lo}, {c_hi}] does not enclose operator [{t_lo}, {t_hi}]")
-            if not (true_r[n_star - 1][1] < true_t[n_star - 1][0] and true_r[n_star][0] > true_t[n_star][1]):
-                raise ValueError(f"Operator crossover verification failed at q={q}, n_*={n_star}, c_rival={c_rival}")
+        # Always recomputed from scratch. No certificate field can switch this off: `allow_unverified_intervals_never`
+        # used to, with any truthy value, and is now ignored.
+        true_r = _certify_wedge_int128_from_scratch(q, n_star, c_rival)
+        true_t = _certify_wedge_int128_from_scratch(q, n_star, q - 2)
+        for (c_lo, c_hi), (t_lo, t_hi), tag in [
+            ((lo1_prev, hi1_prev), true_r[n_star - 1], f"q={q},n={n_star-1},c={c_rival}"),
+            ((lot_prev, hit_prev), true_t[n_star - 1], f"q={q},n={n_star-1},c={q-2}"),
+            ((lo1_curr, hi1_curr), true_r[n_star], f"q={q},n={n_star},c={c_rival}"),
+            ((lot_curr, hit_curr), true_t[n_star], f"q={q},n={n_star},c={q-2}"),
+        ]:
+            if not (c_lo <= t_lo and t_hi <= c_hi):
+                raise ValueError(f"FORGED_INTERVAL on {tag}: caller [{c_lo}, {c_hi}] does not enclose operator [{t_lo}, {t_hi}]")
+        if not (true_r[n_star - 1][1] < true_t[n_star - 1][0] and true_r[n_star][0] > true_t[n_star][1]):
+            raise ValueError(f"Operator crossover verification failed at q={q}, n_*={n_star}, c_rival={c_rival}")
         crossovers_verified.append((q, n_star))
 
     return {

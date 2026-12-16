@@ -149,6 +149,18 @@ class TestVerifyWhiteReferee(unittest.TestCase):
         with self.assertRaises(ValueError):
             VW.verify_syracuse_wedge_rational(f_small)
 
+        # No field of a crossover item switches the recomputation off. `allow_unverified_intervals_never` used to,
+        # with any truthy value: the same forged intervals then came back as a verified crossover.
+        slim = {k: c3[k] for k in ("kind", "q3_n1_cyclotomic", "q3_n1_M1_squared")}
+        forged_item, true_item = f_small["certified_crossovers"][0], c3["certified_crossovers"][0]
+        for truthy in (True, 1, "yes"):
+            forged = dict(slim, certified_crossovers=[dict(forged_item, allow_unverified_intervals_never=truthy)])
+            with self.assertRaisesRegex(ValueError, "FORGED_INTERVAL"):
+                VW.verify_syracuse_wedge_rational(forged)
+        # A genuine item that carries the dead field still verifies: the field is ignored, not trusted.
+        genuine = dict(slim, certified_crossovers=[dict(true_item, allow_unverified_intervals_never=True)])
+        self.assertEqual(len(VW.verify_syracuse_wedge_rational(genuine)["crossovers"]), 1)
+
     def test_13_syracuse_prefix_tree_rejects_overlap_and_missing_measure(self):
         c3 = json.loads((ROOT / "certs/car03_syracuse_wedge_seed.cert.json").read_text(encoding="utf-8"))
         c3["certified_crossovers"] = []
