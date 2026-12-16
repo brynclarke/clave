@@ -48,5 +48,5 @@ python3 -I -B clave.py white
 11. **`[Mirror · Car 7]` Cross 1 Full Mole on Base-`3` Syracuse (`n >= 51`, `1.43e24 > N_A` states)** with a self-verifying zero-float `.cert.json`.
 12. **`[Field · Car 10]` Complete `16/16` Verified Dual Lower Bounds Across All PESPlib Railway Instances (`R1L1–R4L4`).**
 13. **`[Mirror · Car 10]` Surpass `n = 150` (`n >= 160`, `> 10^75` states)** and certify multi-base `M_n(2, q)` across `q = 9, 17, 257`.
-14. **`[Dial · Car 12]` Fill Remaining Open Slots (`05, 06, 08, 10, 11, 12`) of [The White Dozen Live Gallery](docs/WHITE_DOZEN_GALLERY.md) (`6/12` slots live across `6` crystal families; `<= 3` per family).**
+14. **`[Dial · Car 12]` Fill Remaining Open Slots (`05, 06, 10, 11, 12`) of [The White Dozen Live Gallery](docs/WHITE_DOZEN_GALLERY.md) (`7/12` slots live across `6` crystal families; `<= 3` per family).**
 15. **`[Field · Overdrive]` Beat a Standing 2026 PESPlib Bound** (`BL1 > 3,668,148` or `R1L1 > 20,230,655` certified dual, or beat Faust's Dec 2026 `BL1 = 6,133,852` / Ramos's Aug 2026 primal records).

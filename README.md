@@ -14,12 +14,12 @@ Both phenomena are governed by one cohomological equation—local edge differenc
 
 ## Mint Your First Proof Certificate in 5 Minutes
 
-Open **[`GOOD_FIRST_CERTS.md`](GOOD_FIRST_CERTS.md)** for **15 open targets** across three difficulty rungs and six pure-stdlib certificate generators in `examples/`:
+Open **[`GOOD_FIRST_CERTS.md`](GOOD_FIRST_CERTS.md)** for **15 open targets** across three difficulty rungs and eight pure-stdlib certificate generators in `examples/`:
 
 ```sh
 python3 -I -B clave.py                                 # Scoreboard & SHA-256 manifest preflight
-python3 -I -B clave.py white                           # Verify all 3 seed + 10 community .cert.json proofs
-python3 -I -B -m unittest discover -s tests -v         # Run unit, anti-forgery & PR-security tests
+python3 -I -B clave.py white                           # Verify all 3 seed + 15 community .cert.json proofs
+python3 -I -B -m unittest discover -s tests -v         # Run 48 unit, anti-forgery & PR-security tests
 python3 -I -B examples/mint_spinel_exchange_twins.py --out /tmp/slot07.cert.json
 ```
 
@@ -38,7 +38,7 @@ With beat spacing `s`, any window of `3s` ticks samples at most three original b
 
 </details>
 
-## Live Track 1 — [The White Dozen (`6 / 12` Slots Filled · `6 / 4+` Families Unlocked)](docs/WHITE_DOZEN_GALLERY.md)
+## Live Track 1 — [The White Dozen (`7 / 12` Slots Filled · `6 / 4+` Families Unlocked)](docs/WHITE_DOZEN_GALLERY.md)
 
 Can local cutoff descriptors and message-passing GNNs (`SchNet`, `SOAP-2`, `k`-round 1-WL MPNNs, local `SO(3)` atom-centered balls) distinguish real periodic crystals? Qualifying pairs (`d_NN ∈ [1.30, 3.20] Å`, `R_c ≥ 6.00 Å`, `R_c / d_NN ≥ 2.20`, `≤ 3` pairs per `topology_family` across `≥ 4` framework families; full 12-slot board in **[`docs/WHITE_DOZEN_GALLERY.md`](docs/WHITE_DOZEN_GALLERY.md)**):
 
@@ -49,8 +49,9 @@ Can local cutoff descriptors and message-passing GNNs (`SchNet`, `SOAP-2`, `k`-r
 | **03 / 12** | `IZA CHA (SSZ-13, R-3m)` Loewenstein `Al/Si` (`Si/Al = 8.33`) | `zeolite_cha_cage` (`1/3`) | `3.08 Å` | **`8.94 Å`** | **`2.91×`** | Partial RDFs **+ `3`-round 1-WL GNN** | `certs/community/iza_cha_rhombohedral_loewenstein.cert.json` |
 | **04 / 12** | `IZA SOD (Im-3m)` Loewenstein `Al/Si` (`Si/Al = 6.80`) | `zeolite_sod_cage` (`1/3`) | `3.14 Å` | **`15.54 Å`** | **`4.95×`** | **Continuous `SO(3)` 3D balls** + `k0_slab_term` (`80 meV/site`) | `certs/community/iza_sod_so3_ewald_loewenstein.cert.json` |
 | **07 / 12** | `Mg[MgTi]O₄` Inverse-Spinel Exchange Twins (`Ti` vs `Mg`) | `cubic_spinel_octa` (`1/3`) | `2.98 Å` | **`16.88 Å`** | **`5.66×`** | Radial **+ `∞`-round 1-WL at all radii** (`nb_4_loops: 0≠4`) | `certs/community/cubic_spinel_rods_vs_crankshafts.cert.json` |
+| **08 / 12** | `Mg[MgTi]O₄` All-Atom Inverse-Spinel Exchange Twins (`Mg`, `Ti`, `O`) | `cubic_spinel_octa` (`2/3`) | `1.83 Å` | **`16.88 Å`** | **`9.24×`** | Species-resolved RDF **+ `∞`-round 1-WL** (closed `Ti–Ti` 4-loops: `0≠4`) | `certs/community/cubic_spinel_all_atom_exchange_twins.cert.json` |
 | **09 / 12** | `β`-Quartz-Metric Layer Polytypes `(HZ)` vs `(HHHZZZ)` | `trigonal_silica_net` (`1/3`) | `3.10 Å` | **`6.98 Å`** | **`2.26×`** | 2-Body RDF **+ `∞`-round 1-WL GNN** (`120°` hex cell) | `certs/community/trigonal_quartz_layers_hz_vs_hhhzzz.cert.json` |
-| **05, 06, 08, 10, 11** | *OPEN — All-Atom Spinel (`bond_species`), `LTA`/`FAU`, `6+`-Layer Quartz, `12H` SiC* | *`6/4+` families live (`≤ 3` cap)* | *`1.3–3.2 Å`* | *`≥ 6.00 Å`* | *Beat `5.66×`* | *RDF / 1-WL / `SO(3)` balls* | *Claim via PR ([`GOOD_FIRST_CERTS.md`](GOOD_FIRST_CERTS.md))* |
+| **05, 06, 10, 11** | *OPEN — `LTA`/`FAU`, `6+`-Layer Quartz, `12H` SiC* | *`6/4+` families live (`≤ 3` cap)* | *`1.3–3.2 Å`* | *`≥ 6.00 Å`* | *Beat `9.24×`* | *RDF / 1-WL / `SO(3)` balls* | *Claim via PR ([`GOOD_FIRST_CERTS.md`](GOOD_FIRST_CERTS.md))* |
 | **12 / Vault** | *Open Race vs Pre-Committed Day-12 `SO(3)` + Ewald Witness* | *SHA-256 locked (`slot_15`)* | *`1.3–3.2 Å`* | *`> 16.88 Å`* | *Frontier* | *Continuous `SO(3)` congruence* | `certs/HIDDEN_BONUS_VAULT.json` |
 
 ## Live Track 2 — Official PESPlib Zero-Float Duals (`Γx = 60z`)

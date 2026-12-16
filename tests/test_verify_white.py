@@ -149,6 +149,18 @@ class TestVerifyWhiteReferee(unittest.TestCase):
         with self.assertRaises(ValueError):
             VW.verify_syracuse_wedge_rational(f_small)
 
+        # No field of a crossover item switches the recomputation off. `allow_unverified_intervals_never` used to,
+        # with any truthy value: the same forged intervals then came back as a verified crossover.
+        slim = {k: c3[k] for k in ("kind", "q3_n1_cyclotomic", "q3_n1_M1_squared")}
+        forged_item, true_item = f_small["certified_crossovers"][0], c3["certified_crossovers"][0]
+        for truthy in (True, 1, "yes"):
+            forged = dict(slim, certified_crossovers=[dict(forged_item, allow_unverified_intervals_never=truthy)])
+            with self.assertRaisesRegex(ValueError, "FORGED_INTERVAL"):
+                VW.verify_syracuse_wedge_rational(forged)
+        # A genuine item that carries the dead field still verifies: the field is ignored, not trusted.
+        genuine = dict(slim, certified_crossovers=[dict(true_item, allow_unverified_intervals_never=True)])
+        self.assertEqual(len(VW.verify_syracuse_wedge_rational(genuine)["crossovers"]), 1)
+
     def test_13_syracuse_prefix_tree_rejects_overlap_and_missing_measure(self):
         c3 = json.loads((ROOT / "certs/car03_syracuse_wedge_seed.cert.json").read_text(encoding="utf-8"))
         c3["certified_crossovers"] = []
@@ -753,11 +765,11 @@ class TestVerifyWhiteReferee(unittest.TestCase):
             self.assertGreater(lo, Fraction(0, 1), f"Positivity lost at m={m_val}")
             self.assertLessEqual(hi - lo, Fraction(1, 1000000000), f"Width > 1e-9 at m={m_val}")
 
-    def test_40_pesplib_bl1_faust_primal_and_all_certs_pass_across_6_crystal_families(self):
+    def test_40_pesplib_bl1_faust_primal_and_all_13_day3_certs_pass_across_6_crystal_families(self):
         self.assertEqual(VW.OFFICIAL_PESPLIB_2026["BL1"], (2688, 7985, 6133852, 3668148))
         tally = Counter()
         targets = sorted((ROOT / "certs").glob("*.cert.json")) + sorted((ROOT / "certs/community").glob("*.cert.json"))
-        self.assertEqual(len(targets), 14)
+        self.assertEqual(len(targets), 18)
         for p in targets:
             VW.verify_file(p, topology_tally=tally)
         # 5 community White Dozen families + immutable Day-1 car05 seed (hex_tetrahedral_polytype) = 6 distinct families
@@ -767,7 +779,7 @@ class TestVerifyWhiteReferee(unittest.TestCase):
                 "tetragonal_screw_framework": 1,
                 "zeolite_cha_cage": 1,
                 "zeolite_sod_cage": 1,
-                "cubic_spinel_octa": 1,
+                "cubic_spinel_octa": 2,  # Slot 07 and Slot 08; the all-atom stacking pair does not qualify
                 "trigonal_silica_net": 1,
             },
         )
@@ -958,6 +970,189 @@ class TestVerifyWhiteReferee(unittest.TestCase):
         with self.assertRaises(ValueError):
             VW._strict_json_loads('{"a": {"b": 1, "b": 2}}')
         self.assertEqual(VW._strict_json_loads('{"a": {"b": 1}, "c": {"b": 2}}'), {"a": {"b": 1}, "c": {"b": 2}})
+
+    def test_46_wl_blind_exact_colours_fixed_point_claims_and_strict_boolean_flags(self):
+        # Labelled chains with nearest-neighbour bonds at d^2 = 1, one site per letter of a cyclic word.
+        def word_chain(word):
+            n = len(word)
+            return {
+                "gram_matrix": [[str(n * n), "0", "0"], ["0", "100", "0"], ["0", "0", "100"]],
+                "sites": [[f"{k}/{n}", "0", "0"] for k in range(n)],
+                "species": list(word),
+            }
+
+        def chain(gaps):  # B A^g1 B A^g2 ...
+            return word_chain("".join("B" + "A" * g for g in gaps))
+
+        # The same gaps in a different order.
+        ca, cb = chain((2, 2, 3, 2, 4)), chain((2, 2, 2, 3, 4))
+        base = {
+            "id": "toy_chain_gap_order", "blind_cutoff_d2": "1", "crystal_a": ca, "crystal_b": cb,
+            "separator": {"kind": "beyond_cutoff_wl", "sep_cutoff_d2": "4", "wl_rounds": 4},
+        }
+        trace = []
+        VW._crystal_radial_and_wl(ca, Fraction(1), 5, wl_trace=trace, wl_palette={})
+        self.assertEqual(trace, [2, 3, 5, 7, 9, 12])  # still refining after every one of the 5 rounds
+        # Two rounds agree, but neither colouring has stopped refining: only "2_rounds" may be reported.
+        r2 = VW.verify_blind_crystal_pair({"pairs": [dict(base, wl_rounds=2)]})["pairs_verified"][0]
+        self.assertEqual(r2["wl_blind"], "2_rounds")
+        with self.assertRaises(ValueError):  # ... and round 3 does separate them
+            VW.verify_blind_crystal_pair({"pairs": [dict(base, wl_rounds=3)]})
+        with self.assertRaisesRegex(ValueError, "fixed point"):
+            VW.verify_blind_crystal_pair({"pairs": [dict(base, wl_rounds=2, require_wl_fixed_point=True)]})
+        for kw in ({"wl_rounds": 0}, {"wl_rounds": 2, "require_wl_blind": False}):
+            r0 = VW.verify_blind_crystal_pair({"pairs": [dict(base, **kw)]})["pairs_verified"][0]
+            self.assertEqual(r0["wl_blind"], "not_certified")
+
+        # Colours are exact integer ids, comparable between two crystals only through one shared palette.
+        with self.assertRaises(TypeError):  # the palette is a required argument, never a default
+            VW._crystal_radial_and_wl(ca, Fraction(1), 1)
+        shared = {}
+        wl_a = VW._crystal_radial_and_wl(ca, Fraction(1), 5, wl_palette=shared)[1]
+        self.assertTrue(all(type(k) is int for k in wl_a))
+        # The same crystal with the origin moved, and on a doubled cell (other denominators, same reduced distances).
+        for same in (chain((2, 3, 2, 4, 2)), chain((2, 2, 3, 2, 4) * 2)):
+            self.assertEqual(VW._crystal_radial_and_wl(same, Fraction(1), 5, wl_palette=shared)[1], wl_a)
+        self.assertNotEqual(VW._crystal_radial_and_wl(cb, Fraction(1), 5, wl_palette=shared)[1], wl_a)
+        # A2 B3 A4 B3 against its A <-> B relabelling: a different crystal with the same stoichiometry, the same
+        # nearest-neighbour shells and the same colours after round 1; round 2 sees the run lengths. Two private
+        # palettes hand out ids in the same order and would agree at every round; the shared one does not.
+        runs = "AABBBAAAABBB"
+        ra, rb = word_chain(runs), word_chain(runs.translate(str.maketrans("AB", "BA")))
+        private = [VW._crystal_radial_and_wl(c, Fraction(1), 4, wl_palette={})[1] for c in (ra, rb)]
+        self.assertEqual(private[0], private[1])
+        twin = dict(base, id="toy_chain_relabelled", crystal_a=ra, crystal_b=rb)
+        r1 = VW.verify_blind_crystal_pair({"pairs": [dict(twin, wl_rounds=1)]})["pairs_verified"][0]
+        self.assertEqual(r1["wl_blind"], "1_rounds")
+        with self.assertRaisesRegex(ValueError, "1-WL message-passing colors differ"):
+            VW.verify_blind_crystal_pair({"pairs": [dict(twin, wl_rounds=2)]})
+        # The separator compares through one palette as well: a crystal against itself with the origin moved is not
+        # separated, although a palette of its own would number its classes (of 2, 4, 2, 2, 2 sites) in another order.
+        moved = word_chain(runs[2:] + runs[:2])
+        private = [VW._crystal_radial_and_wl(c, Fraction(4), 1, wl_palette={})[1] for c in (ra, moved)]
+        self.assertNotEqual(private[0], private[1])
+        one_round = {"kind": "beyond_cutoff_wl", "sep_cutoff_d2": "4", "wl_rounds": 1}
+        with self.assertRaisesRegex(ValueError, "did NOT separate"):
+            VW.verify_blind_crystal_pair({"pairs": [dict(twin, crystal_b=moved, wl_rounds=1, separator=one_round)]})
+
+        # A colour records the distance and the multiplicity of every neighbour, not just the neighbour colours.
+        def cell(diag, xs=("0",)):
+            gram = [[str(diag[i]) if i == j else "0" for j in range(3)] for i in range(3)]
+            return {"gram_matrix": gram, "sites": [[x, "0", "0"] for x in xs]}
+
+        def one_round_differs(c1, c2, cutoff):
+            pal = {}
+            return VW._crystal_radial_and_wl(c1, cutoff, 1, wl_palette=pal)[1] != VW._crystal_radial_and_wl(c2, cutoff, 1, wl_palette=pal)[1]
+
+        # Unlabelled sites with two neighbours each: at d^2 = 1 and 9 in one chain, at d^2 = 4 twice in the other.
+        self.assertTrue(one_round_differs(cell((16, 100, 100), ("0", "1/4")), cell((16, 100, 100), ("0", "1/2")), Fraction(9)))
+        # Unlabelled sites with neighbours at d^2 = 1 only: two of them on a chain, four on a square net.
+        self.assertTrue(one_round_differs(cell((1, 100, 100)), cell((1, 1, 100)), Fraction(1)))
+
+        # Flags are JSON booleans; nothing else is coerced. `0` used to switch the 1-WL check off.
+        for flag in ("require_wl_blind", "require_wl_fixed_point"):
+            for bad in ("false", "true", 0, 1, None):
+                with self.assertRaisesRegex(ValueError, "true/false"):
+                    VW.verify_blind_crystal_pair({"pairs": [dict(base, wl_rounds=2, **{flag: bad})]})
+
+        # Shipped pairs: the seed ice pair and Slot 07 are fixed points; Slot 01 never claimed message passing.
+        seed = VW.verify_file(ROOT / "certs/car05_blind_crystal_seed.cert.json")["result"]["pairs_verified"]
+        self.assertEqual([r["wl_blind"] for r in seed], ["all_rounds", "not_certified"])
+        c7 = VW._strict_json_loads((ROOT / "certs/community/cubic_spinel_rods_vs_crankshafts.cert.json").read_text(encoding="utf-8"))
+        c7["pairs"][0]["require_wl_fixed_point"] = True
+        self.assertEqual(VW.verify_blind_crystal_pair(c7)["pairs_verified"][0]["wl_blind"], "all_rounds")  # 8 rounds, as shipped
+        # Slot 07 still refines in round 1 and is stable from round 2: one round certifies one round, two certify all.
+        c7["pairs"][0]["require_wl_fixed_point"] = False
+        tags = [VW.verify_blind_crystal_pair({"pairs": [dict(c7["pairs"][0], wl_rounds=k)]})["pairs_verified"][0]["wl_blind"] for k in (1, 2)]
+        self.assertEqual(tags, ["1_rounds", "all_rounds"])
+
+    def test_47_all_atom_spinel_pairs_twins_at_a_wl_fixed_point_and_a_radial_only_stacking_pair(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("mint_spinel_all_atom_pairs", ROOT / "examples/mint_spinel_all_atom_pairs.py")
+        mint_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mint_mod)
+        p_tw = ROOT / "certs/community/cubic_spinel_all_atom_exchange_twins.cert.json"
+        p_st = ROOT / "certs/community/cubic_spinel_all_atom_stacking_k2_vs_k4.cert.json"
+        # The generator reproduces both shipped files byte for byte.
+        minted = {kind: mint_mod.mint(kind, "256", "211/200") for kind in ("twins", "census")}
+        for kind, path in (("twins", p_tw), ("census", p_st)):
+            self.assertEqual(json.dumps(minted[kind], indent=1, sort_keys=True) + "\n", path.read_text(encoding="utf-8"))
+        # Twins: every atom present (d_NN^2 = 3 is the Mg-O bond), species-resolved shells and 1-WL equal at
+        # 16.88 A with the colouring at a fixed point, separated only by closed Ti-Ti 4-loops.
+        tally = Counter()
+        r_tw = VW.verify_file(p_tw, topology_tally=tally)["result"]["pairs_verified"][0]
+        self.assertEqual((r_tw["blind_d2"], r_tw["rc_over_dnn_sq"], r_tw["wl_blind"]), ("256", "256/3", "all_rounds"))
+        self.assertEqual(r_tw["separator"], "nb_4_species_loops:split_verified")
+        self.assertEqual(r_tw["species"], ["Mg", "O", "Ti"])
+        raw_tw = VW._strict_json_loads(p_tw.read_text(encoding="utf-8"))["pairs"][0]
+        self.assertEqual(Counter(raw_tw["crystal_a"]["species"]), Counter({"O": 16, "Mg": 8, "Ti": 4}))
+        self.assertTrue(raw_tw["require_wl_fixed_point"])
+        # The separator: no closed Ti-Ti 4-loop in "rods", 4 per Ti atom (4/7 per atom) in the exchange twin.
+        loops = []
+        for cryst in (raw_tw["crystal_a"], raw_tw["crystal_b"]):
+            gram = [[VW.q_from(v) for v in row] for row in cryst["gram_matrix"]]
+            pts, sp = VW._parse_crystal_sites_and_species(cryst)
+            loops.append(VW._universal_cover_nb_loops_per_site(gram, pts, Fraction(24), 4, species=sp, bond_species=["Ti", "Ti"]))
+        self.assertEqual(loops, [{}, {("Ti", "Ti", "Ti", "Ti"): Fraction(4, 7)}])
+        # One gallery slot between the two files: the twins take Slot 08 and count once for their family; the
+        # stacking pair is a benchmark beside it (test_40 sees the family at 2 with all three spinel files present).
+        raw_st = VW._strict_json_loads(p_st.read_text(encoding="utf-8"))["pairs"][0]
+        self.assertIs(raw_tw["qualifies_white_dozen"], True)
+        self.assertIs(raw_st["qualifies_white_dozen"], False)
+        self.assertEqual(dict(tally), {"cubic_spinel_octa": 1})
+        # A crystal against itself has nothing to separate on.
+        same = copy.deepcopy(minted["twins"])
+        same["pairs"][0].update({"blind_cutoff_d2": "36", "crystal_b": copy.deepcopy(same["pairs"][0]["crystal_a"])})
+        with self.assertRaises(ValueError):
+            VW.verify_blind_crystal_pair(same)
+        # Stacking pair: radial only. Asking for two rounds of 1-WL at the same cutoff must fail.
+        st = copy.deepcopy(minted["census"])
+        self.assertFalse(st["pairs"][0]["require_wl_blind"])
+        st["pairs"][0].update({"require_wl_blind": True, "wl_rounds": 2})
+        with self.assertRaisesRegex(ValueError, "1-WL message-passing colors differ"):
+            VW.verify_blind_crystal_pair(st)
+
+    def test_48_central_value_enclosures_m100_to_m250_a_ray_crest_at_m160_and_their_two_gates(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("mint_central_values", ROOT / "examples/mint_central_values.py")
+        mint_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mint_mod)
+        p_cv = ROOT / "certs/community/syracuse_q3_central_values_m100_to_m250.cert.json"
+        cvs = VW._strict_json_loads(p_cv.read_text(encoding="utf-8"))["central_value_enclosures"]
+        self.assertEqual([(e["q"], e["m"], e["xi"]) for e in cvs], [(3, 100, 1), (3, 150, 1), (3, 200, 1), (3, 250, 1)])
+        # The generator reproduces the shipped m = 100 entry: |phi_100(1)| = 1.29665629552208...e-25, 15 digits.
+        e100 = mint_mod.central_enclosure(3, 100, 1, 15)
+        self.assertEqual(e100, cvs[0])
+        lo, hi = Fraction(e100["enclosure"][0]), Fraction(e100["enclosure"][1])
+        self.assertEqual((lo, hi - lo), (Fraction(129665629552208, 10 ** 39), Fraction(1, 10 ** 39)))
+
+        def cert_of(entry):
+            return {
+                "kind": "syracuse_wedge_rational", "q3_n1_cyclotomic": {"a": -1, "b": 1, "den": 3}, "q3_n1_M1_squared": "1/3",
+                "certified_crossovers": [], "central_value_enclosures": [entry],
+            }
+
+        def cert_with(enclosure):
+            return cert_of(dict(e100, enclosure=enclosure))
+
+        self.assertEqual(VW.verify_syracuse_wedge_rational(cert_with(e100["enclosure"]))["central_checked"], 1)
+        step = Fraction(2, 10 ** 39)
+        with self.assertRaises(ValueError):  # shifted by two units in the 15th digit: no longer contains the value
+            VW.verify_syracuse_wedge_rational(cert_with([str(lo + step), str(hi + step)]))
+        with self.assertRaises(ValueError):  # contains the value, absolutely tiny, but relatively vacuous
+            VW.verify_syracuse_wedge_rational(cert_with([str(lo / 2), str(hi)]))
+
+        # One entry off the centre: xi = 2^247, the crest of the doubling ray at m = 160. The generator reproduces the
+        # shipped entry, |phi_160(2^247)| = 3.18013158545913...e-07, which is a lower bound for M_160(2, 3).
+        p_crest = ROOT / "certs/community/syracuse_q3_ray_crest_m160.cert.json"
+        crest = VW._strict_json_loads(p_crest.read_text(encoding="utf-8"))["central_value_enclosures"]
+        self.assertEqual([(e["q"], e["m"], e["xi"]) for e in crest], [(3, 160, 2 ** 247)])
+        e160 = mint_mod.central_enclosure(3, 160, 2 ** 247, 15)
+        self.assertEqual(e160, crest[0])
+        c_lo, c_hi = Fraction(e160["enclosure"][0]), Fraction(e160["enclosure"][1])
+        self.assertEqual((c_lo, c_hi - c_lo), (Fraction(318013158545913, 10 ** 21), Fraction(1, 10 ** 21)))
+        with self.assertRaisesRegex(ValueError, "Invalid central/ray frequency"):  # 3 * 2^245 is not a unit modulo 3
+            VW.verify_syracuse_wedge_rational(cert_of(dict(e160, xi=3 * 2 ** 245)))
 
 
 if __name__ == "__main__":

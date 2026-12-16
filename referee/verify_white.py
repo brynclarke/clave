@@ -143,6 +143,13 @@ def _as_bounded_int(val, label: str = "int") -> int:
     return iv
 
 
+def _as_json_bool(val, label: str = "flag") -> bool:
+    """A flag is the JSON literal `true` or `false`. `0`, `1`, `"false"` and `null` are rejected, never coerced."""
+    if type(val) is not bool:
+        raise ValueError(f"Expected JSON true/false for {label}, got {val!r}")
+    return val
+
+
 def _reject_json_decimal_token(tok: str):
     raise ValueError(f"Raw decimal/scientific or non-finite JSON token forbidden in `.cert.json`: {tok!r}")
 
@@ -1044,99 +1051,6 @@ def _build_q3_full_disk_ring_int128(m_max: int) -> tuple:
         half_qt = qt >> 1
         for xi in range(1, half_qt + 1):
             if xi % 3 != 0:
-                mh_val = _disk_abs_interval((curr_x[xi], curr_y[xi], curr_r[xi]))[1]
-                mh_arr[xi] = mh_val
-                mh_arr[qt - xi] = mh_val
-        rings_mh[t] = mh_arr
-        prev_x = curr_x
-        prev_y = curr_y
-        prev_r = curr_r
-    res = (rings_mh, prev_x, prev_y, prev_r)
-    if m_max in (11, 12):
-        _Q3_FULL_RING_CACHE[m_max] = res
-    return res
-
-
-_Q3_FULL_RING_CACHE = {}
-
-
-def clear_q3_ring_cache() -> None:
-    """Clear memoized Base-3 128-bit complex-disk rings (for cold-start benchmarking & testing)."""
-    _Q3_FULL_RING_CACHE.clear()
-
-
-def _build_q3_full_disk_ring_int128(m_max: int) -> tuple:
-    """Build exact 128-bit complex-disk ring (rx, ry, rr) at depth m_max and mh rings for 1 <= t <= m_max.
-
-    Exploits 64-step phase doubling and Euler's primitive-root half-period 2^(3^(t-1)) == -1 (mod 3^t),
-    giving v_t(3^t - x) == conj(v_t(x)) identically with zero loss of 128-bit enclosure rigor.
-    """
-    if m_max in _Q3_FULL_RING_CACHE:
-        return _Q3_FULL_RING_CACHE[m_max]
-    b128 = BITS_128
-    one128 = ONE_128
-    one_m1 = one128 - 1
-    prev_x = [one128]
-    prev_y = [0]
-    prev_r = [0]
-    rings_mh = {}
-    qt = 1
-    for t in range(1, m_max + 1):
-        q_old = qt
-        qt *= 3
-        curr_x = [0] * qt
-        curr_y = [0] * qt
-        curr_r = [one128] * qt
-        for eta in range(q_old):
-            i3 = 3 * eta
-            curr_x[i3] = prev_x[eta]
-            curr_y[i3] = prev_y[eta]
-            curr_r[i3] = prev_r[eta]
-        burn = 96
-        x = 1
-        ax = 0
-        ay = 0
-        ar = one128
-        wx = one128
-        wy = 0
-        wr = 0
-        for step in range(burn + q_old):
-            if (step & 63) == 0:
-                wx, wy, wr = _cexp_disk128(x, qt)
-            else:
-                nwx = (wx * wx - wy * wy) >> b128
-                nwy = ((wx * wy) << 1) >> b128
-                wr = (wr << 1) + ((wr * wr + one_m1) >> b128) + 4
-                wx = nwx
-                wy = nwy
-            sub = x % q_old
-            px = prev_x[sub]
-            py = prev_y[sub]
-            pr = prev_r[sub]
-            rx = (wx * px - wy * py) >> b128
-            ry = (wx * py + wy * px) >> b128
-            abx = -px if px < 0 else px
-            aby = -py if py < 0 else py
-            rr = pr + wr * ((abx + aby + one_m1) >> b128) + 3
-            ax = (ax + rx) >> 1
-            ay = (ay + ry) >> 1
-            ar = ((ar + rr + 1) >> 1) + 2
-            nx = x << 1
-            if nx >= qt:
-                nx -= qt
-            if step >= burn:
-                cn = qt - nx
-                curr_x[nx] = ax
-                curr_y[nx] = ay
-                curr_r[nx] = ar
-                curr_x[cn] = ax
-                curr_y[cn] = -ay
-                curr_r[cn] = ar
-            x = nx
-        mh_arr = [0] * qt
-        half_qt = qt >> 1
-        for xi in range(1, half_qt + 1):
-            if xi % 3 != 0:
                 cx_i, cy_i = curr_x[xi], curr_y[xi]; mh_val = _isqrt_ceil(cx_i * cx_i + cy_i * cy_i) + curr_r[xi]
                 mh_arr[xi] = mh_val
                 mh_arr[qt - xi] = mh_val
@@ -1952,19 +1866,20 @@ def verify_syracuse_wedge_rational(cert: dict) -> dict:
         if not (lo1_curr > hit_curr):
             raise ValueError(f"At n_*={n_star} for q={q}, rival seed {c_rival} lower bound not strictly above q-2 upper bound")
 
-        if not item.get("allow_unverified_intervals_never", False):
-            true_r = _certify_wedge_int128_from_scratch(q, n_star, c_rival)
-            true_t = _certify_wedge_int128_from_scratch(q, n_star, q - 2)
-            for (c_lo, c_hi), (t_lo, t_hi), tag in [
-                ((lo1_prev, hi1_prev), true_r[n_star - 1], f"q={q},n={n_star-1},c={c_rival}"),
-                ((lot_prev, hit_prev), true_t[n_star - 1], f"q={q},n={n_star-1},c={q-2}"),
-                ((lo1_curr, hi1_curr), true_r[n_star], f"q={q},n={n_star},c={c_rival}"),
-                ((lot_curr, hit_curr), true_t[n_star], f"q={q},n={n_star},c={q-2}"),
-            ]:
-                if not (c_lo <= t_lo and t_hi <= c_hi):
-                    raise ValueError(f"FORGED_INTERVAL on {tag}: caller [{c_lo}, {c_hi}] does not enclose operator [{t_lo}, {t_hi}]")
-            if not (true_r[n_star - 1][1] < true_t[n_star - 1][0] and true_r[n_star][0] > true_t[n_star][1]):
-                raise ValueError(f"Operator crossover verification failed at q={q}, n_*={n_star}, c_rival={c_rival}")
+        # Always recomputed from scratch. No certificate field can switch this off: `allow_unverified_intervals_never`
+        # used to, with any truthy value, and is now ignored.
+        true_r = _certify_wedge_int128_from_scratch(q, n_star, c_rival)
+        true_t = _certify_wedge_int128_from_scratch(q, n_star, q - 2)
+        for (c_lo, c_hi), (t_lo, t_hi), tag in [
+            ((lo1_prev, hi1_prev), true_r[n_star - 1], f"q={q},n={n_star-1},c={c_rival}"),
+            ((lot_prev, hit_prev), true_t[n_star - 1], f"q={q},n={n_star-1},c={q-2}"),
+            ((lo1_curr, hi1_curr), true_r[n_star], f"q={q},n={n_star},c={c_rival}"),
+            ((lot_curr, hit_curr), true_t[n_star], f"q={q},n={n_star},c={q-2}"),
+        ]:
+            if not (c_lo <= t_lo and t_hi <= c_hi):
+                raise ValueError(f"FORGED_INTERVAL on {tag}: caller [{c_lo}, {c_hi}] does not enclose operator [{t_lo}, {t_hi}]")
+        if not (true_r[n_star - 1][1] < true_t[n_star - 1][0] and true_r[n_star][0] > true_t[n_star][1]):
+            raise ValueError(f"Operator crossover verification failed at q={q}, n_*={n_star}, c_rival={c_rival}")
         crossovers_verified.append((q, n_star))
 
     return {
@@ -2161,7 +2076,15 @@ def _min_nn_dist2(G: list, pts: list) -> Fraction:
     return Fraction(best_int, scale_den)
 
 
-def _crystal_radial_and_wl(cryst: dict, cutoff_d2: Fraction, wl_rounds: int, cell_span: int = 2) -> tuple:
+def _crystal_radial_and_wl(
+    cryst: dict, cutoff_d2: Fraction, wl_rounds: int, cell_span: int = 2, wl_trace: list = None, *, wl_palette: dict
+) -> tuple:
+    """Intensive per-site radial-shell histogram and 1-WL colour histogram of one periodic crystal.
+
+    1-WL colours are exact integer ids drawn from `wl_palette` (no hashing), so the WL histograms of two
+    crystals are comparable only when both calls were handed the SAME dict. Give every compared pair of
+    crystals one fresh `{}` of its own; the argument is required so that this cannot be left to a default.
+    """
     G = [[q_from(x) for x in row] for row in cryst["gram_matrix"]]
     pts, species = _parse_crystal_sites_and_species(cryst)
     sx, sy, sz = _validate_gram_and_spans(G, pts, cutoff_d2, min_span=1)
@@ -2218,13 +2141,21 @@ def _crystal_radial_and_wl(cryst: dict, cutoff_d2: Fraction, wl_rounds: int, cel
     radial_hist = Counter(radial_shells)
     radial_intensive = {k: Fraction(cnt, n) for k, cnt in radial_hist.items()}
 
-    colors = ["0"] * n if species is None else [f"sp:{s}" for s in species]
+    # Exact colour refinement. The palette gives one integer id to each distinct key it is shown: ("init", species)
+    # before round 1, then (own colour, multiset of (neighbour colour, distance)). Two sites, in either crystal that
+    # shares the palette, carry the same id exactly when their keys are equal, and an id determines the id it refined.
+    # Distances enter as reduced (numerator, denominator), which does not depend on how a cell was scaled.
+    colors = [wl_palette.setdefault(("init", None if species is None else species[i]), len(wl_palette)) for i in range(n)]
+    if wl_trace is not None:
+        wl_trace.append(len(set(colors)))  # class count before round 1, then after every round
     for _ in range(wl_rounds):
         next_colors = []
         for i in range(n):
-            sig = sorted((colors[j], f"{d2.numerator}/{d2.denominator}") for j, d2 in adj[i])
-            next_colors.append(hashlib.sha256((colors[i] + "|" + json.dumps(sig)).encode("utf-8")).hexdigest()[:16])
+            sig = tuple(sorted(Counter((colors[j], d2.numerator, d2.denominator) for j, d2 in adj[i]).items()))
+            next_colors.append(wl_palette.setdefault((colors[i], sig), len(wl_palette)))
         colors = next_colors
+        if wl_trace is not None:
+            wl_trace.append(len(set(colors)))
     wl_hist = Counter(colors)
     wl_intensive = {k: Fraction(cnt, n) for k, cnt in wl_hist.items()}
     return radial_intensive, wl_intensive, G, pts
@@ -2402,6 +2333,10 @@ def verify_blind_crystal_pair(cert: dict, topology_tally: Counter = None) -> dic
             raise ValueError("blind_crystal_pair cutoff or wl_rounds outside DoS bounds")
         if len(pair["crystal_a"]["sites"]) > MAX_CRYSTAL_SITES or len(pair["crystal_b"]["sites"]) > MAX_CRYSTAL_SITES:
             raise ValueError("Crystal site count exceeds DoS cap")
+        require_wl = _as_json_bool(pair.get("require_wl_blind", True), f"`require_wl_blind` on pair `{pair['id']}`")
+        require_fixed_point = _as_json_bool(
+            pair.get("require_wl_fixed_point", False), f"`require_wl_fixed_point` on pair `{pair['id']}`"
+        )
 
         _pts_a_chk, sp_a = _parse_crystal_sites_and_species(pair["crystal_a"])
         _pts_b_chk, sp_b = _parse_crystal_sites_and_species(pair["crystal_b"])
@@ -2413,12 +2348,34 @@ def verify_blind_crystal_pair(cert: dict, topology_tally: Counter = None) -> dic
             if stoich_a != stoich_b:
                 raise ValueError(f"Pair `{pair['id']}` intensive stoichiometry mismatch: {stoich_a} != {stoich_b}")
 
-        rad_a, wl_a, Ga, pts_a = _crystal_radial_and_wl(pair["crystal_a"], blind_d2, wl_rounds, cell_span=3)
-        rad_b, wl_b, Gb, pts_b = _crystal_radial_and_wl(pair["crystal_b"], blind_d2, wl_rounds, cell_span=3)
+        tr_a, tr_b, blind_palette = [], [], {}
+        rad_a, wl_a, Ga, pts_a = _crystal_radial_and_wl(
+            pair["crystal_a"], blind_d2, wl_rounds, cell_span=3, wl_trace=tr_a, wl_palette=blind_palette
+        )
+        rad_b, wl_b, Gb, pts_b = _crystal_radial_and_wl(
+            pair["crystal_b"], blind_d2, wl_rounds, cell_span=3, wl_trace=tr_b, wl_palette=blind_palette
+        )
         if rad_a != rad_b:
             raise ValueError(f"Pair `{pair['id']}` radial shells differ inside blind cutoff {blind_d2}")
-        if pair.get("require_wl_blind", True) and wl_a != wl_b:
+        if require_wl and wl_a != wl_b:
             raise ValueError(f"Pair `{pair['id']}` 1-WL message-passing colors differ at cutoff {blind_d2}")
+        # What the pair establishes about message passing. Colours are exact ids from one palette shared by the two
+        # crystals, and an id determines the id it refined, so histograms that are equal after the last round were
+        # equal after every earlier round. Refinement only splits classes: an unchanged class count across the last
+        # round means the partition is already stable in that crystal. With both stable and the histograms equal,
+        # "old id -> new id" is one and the same bijection in both crystals, so the next round hands equal ids to
+        # equal classes again, and the histograms stay equal for any number of rounds.
+        if not require_wl or wl_rounds == 0:
+            wl_blind = "not_certified"
+        elif tr_a[-1] == tr_a[-2] and tr_b[-1] == tr_b[-2]:
+            wl_blind = "all_rounds"
+        else:
+            wl_blind = f"{wl_rounds}_rounds"
+        if require_fixed_point and wl_blind != "all_rounds":
+            raise ValueError(
+                f"Pair `{pair['id']}` asks for a 1-WL fixed point but only `{wl_blind}` is established at cutoff {blind_d2} "
+                f"(class counts per round: {tr_a} vs {tr_b})"
+            )
 
         if "forbid_homoatomic_species" in pair:
             forb_raw = pair["forbid_homoatomic_species"]
@@ -2477,8 +2434,9 @@ def verify_blind_crystal_pair(cert: dict, topology_tally: Counter = None) -> dic
             sep_d2 = q_from(sep["sep_cutoff_d2"])
             if not (blind_d2 < sep_d2 <= Fraction(500, 1)):
                 raise ValueError(f"Invalid `sep_cutoff_d2` {sep_d2} on `{pair['id']}`")
-            ra2, _, _, _ = _crystal_radial_and_wl(pair["crystal_a"], sep_d2, 1, cell_span=3)
-            rb2, _, _, _ = _crystal_radial_and_wl(pair["crystal_b"], sep_d2, 1, cell_span=3)
+            sep_palette = {}  # the 1-WL half of the result is not used by this separator
+            ra2, _, _, _ = _crystal_radial_and_wl(pair["crystal_a"], sep_d2, 1, cell_span=3, wl_palette=sep_palette)
+            rb2, _, _, _ = _crystal_radial_and_wl(pair["crystal_b"], sep_d2, 1, cell_span=3, wl_palette=sep_palette)
             if ra2 == rb2:
                 raise ValueError(f"Pair `{pair['id']}` did NOT separate at outer cutoff {sep_d2}")
             sep_val = f"outer_d2_{sep_d2}:split_verified"
@@ -2487,8 +2445,9 @@ def verify_blind_crystal_pair(cert: dict, topology_tally: Counter = None) -> dic
             sep_wl = _as_bounded_int(sep.get("wl_rounds", wl_rounds), "sep_wl_rounds")
             if not (blind_d2 < sep_d2 <= Fraction(500, 1) and 1 <= sep_wl <= MAX_WL_ROUNDS):
                 raise ValueError(f"Invalid `beyond_cutoff_wl` parameters on `{pair['id']}`")
-            ra2, wa2, _, _ = _crystal_radial_and_wl(pair["crystal_a"], sep_d2, sep_wl, cell_span=3)
-            rb2, wb2, _, _ = _crystal_radial_and_wl(pair["crystal_b"], sep_d2, sep_wl, cell_span=3)
+            sep_palette = {}
+            ra2, wa2, _, _ = _crystal_radial_and_wl(pair["crystal_a"], sep_d2, sep_wl, cell_span=3, wl_palette=sep_palette)
+            rb2, wb2, _, _ = _crystal_radial_and_wl(pair["crystal_b"], sep_d2, sep_wl, cell_span=3, wl_palette=sep_palette)
             if ra2 == rb2 and wa2 == wb2:
                 raise ValueError(f"Pair `{pair['id']}` did NOT separate in {sep_wl}-WL at outer cutoff {sep_d2}")
             sep_val = f"outer_wl{sep_wl}_d2_{sep_d2}:split_verified"
@@ -2499,6 +2458,7 @@ def verify_blind_crystal_pair(cert: dict, topology_tally: Counter = None) -> dic
             "blind_d2": str(blind_d2),
             "rc_over_dnn_sq": str(horizon_ratio_sq),
             "separator": sep_val,
+            "wl_blind": wl_blind,
         }
         if sp_a is not None:
             rec["species"] = sorted(set(sp_a))
