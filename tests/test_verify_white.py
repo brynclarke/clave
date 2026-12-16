@@ -959,6 +959,101 @@ class TestVerifyWhiteReferee(unittest.TestCase):
             VW._strict_json_loads('{"a": {"b": 1, "b": 2}}')
         self.assertEqual(VW._strict_json_loads('{"a": {"b": 1}, "c": {"b": 2}}'), {"a": {"b": 1}, "c": {"b": 2}})
 
+    def test_46_wl_blind_exact_colours_fixed_point_claims_and_strict_boolean_flags(self):
+        # Labelled chains with nearest-neighbour bonds at d^2 = 1, one site per letter of a cyclic word.
+        def word_chain(word):
+            n = len(word)
+            return {
+                "gram_matrix": [[str(n * n), "0", "0"], ["0", "100", "0"], ["0", "0", "100"]],
+                "sites": [[f"{k}/{n}", "0", "0"] for k in range(n)],
+                "species": list(word),
+            }
+
+        def chain(gaps):  # B A^g1 B A^g2 ...
+            return word_chain("".join("B" + "A" * g for g in gaps))
+
+        # The same gaps in a different order.
+        ca, cb = chain((2, 2, 3, 2, 4)), chain((2, 2, 2, 3, 4))
+        base = {
+            "id": "toy_chain_gap_order", "blind_cutoff_d2": "1", "crystal_a": ca, "crystal_b": cb,
+            "separator": {"kind": "beyond_cutoff_wl", "sep_cutoff_d2": "4", "wl_rounds": 4},
+        }
+        trace = []
+        VW._crystal_radial_and_wl(ca, Fraction(1), 5, wl_trace=trace, wl_palette={})
+        self.assertEqual(trace, [2, 3, 5, 7, 9, 12])  # still refining after every one of the 5 rounds
+        # Two rounds agree, but neither colouring has stopped refining: only "2_rounds" may be reported.
+        r2 = VW.verify_blind_crystal_pair({"pairs": [dict(base, wl_rounds=2)]})["pairs_verified"][0]
+        self.assertEqual(r2["wl_blind"], "2_rounds")
+        with self.assertRaises(ValueError):  # ... and round 3 does separate them
+            VW.verify_blind_crystal_pair({"pairs": [dict(base, wl_rounds=3)]})
+        with self.assertRaisesRegex(ValueError, "fixed point"):
+            VW.verify_blind_crystal_pair({"pairs": [dict(base, wl_rounds=2, require_wl_fixed_point=True)]})
+        for kw in ({"wl_rounds": 0}, {"wl_rounds": 2, "require_wl_blind": False}):
+            r0 = VW.verify_blind_crystal_pair({"pairs": [dict(base, **kw)]})["pairs_verified"][0]
+            self.assertEqual(r0["wl_blind"], "not_certified")
+
+        # Colours are exact integer ids, comparable between two crystals only through one shared palette.
+        with self.assertRaises(TypeError):  # the palette is a required argument, never a default
+            VW._crystal_radial_and_wl(ca, Fraction(1), 1)
+        shared = {}
+        wl_a = VW._crystal_radial_and_wl(ca, Fraction(1), 5, wl_palette=shared)[1]
+        self.assertTrue(all(type(k) is int for k in wl_a))
+        # The same crystal with the origin moved, and on a doubled cell (other denominators, same reduced distances).
+        for same in (chain((2, 3, 2, 4, 2)), chain((2, 2, 3, 2, 4) * 2)):
+            self.assertEqual(VW._crystal_radial_and_wl(same, Fraction(1), 5, wl_palette=shared)[1], wl_a)
+        self.assertNotEqual(VW._crystal_radial_and_wl(cb, Fraction(1), 5, wl_palette=shared)[1], wl_a)
+        # A2 B3 A4 B3 against its A <-> B relabelling: a different crystal with the same stoichiometry, the same
+        # nearest-neighbour shells and the same colours after round 1; round 2 sees the run lengths. Two private
+        # palettes hand out ids in the same order and would agree at every round; the shared one does not.
+        runs = "AABBBAAAABBB"
+        ra, rb = word_chain(runs), word_chain(runs.translate(str.maketrans("AB", "BA")))
+        private = [VW._crystal_radial_and_wl(c, Fraction(1), 4, wl_palette={})[1] for c in (ra, rb)]
+        self.assertEqual(private[0], private[1])
+        twin = dict(base, id="toy_chain_relabelled", crystal_a=ra, crystal_b=rb)
+        r1 = VW.verify_blind_crystal_pair({"pairs": [dict(twin, wl_rounds=1)]})["pairs_verified"][0]
+        self.assertEqual(r1["wl_blind"], "1_rounds")
+        with self.assertRaisesRegex(ValueError, "1-WL message-passing colors differ"):
+            VW.verify_blind_crystal_pair({"pairs": [dict(twin, wl_rounds=2)]})
+        # The separator compares through one palette as well: a crystal against itself with the origin moved is not
+        # separated, although a palette of its own would number its classes (of 2, 4, 2, 2, 2 sites) in another order.
+        moved = word_chain(runs[2:] + runs[:2])
+        private = [VW._crystal_radial_and_wl(c, Fraction(4), 1, wl_palette={})[1] for c in (ra, moved)]
+        self.assertNotEqual(private[0], private[1])
+        one_round = {"kind": "beyond_cutoff_wl", "sep_cutoff_d2": "4", "wl_rounds": 1}
+        with self.assertRaisesRegex(ValueError, "did NOT separate"):
+            VW.verify_blind_crystal_pair({"pairs": [dict(twin, crystal_b=moved, wl_rounds=1, separator=one_round)]})
+
+        # A colour records the distance and the multiplicity of every neighbour, not just the neighbour colours.
+        def cell(diag, xs=("0",)):
+            gram = [[str(diag[i]) if i == j else "0" for j in range(3)] for i in range(3)]
+            return {"gram_matrix": gram, "sites": [[x, "0", "0"] for x in xs]}
+
+        def one_round_differs(c1, c2, cutoff):
+            pal = {}
+            return VW._crystal_radial_and_wl(c1, cutoff, 1, wl_palette=pal)[1] != VW._crystal_radial_and_wl(c2, cutoff, 1, wl_palette=pal)[1]
+
+        # Unlabelled sites with two neighbours each: at d^2 = 1 and 9 in one chain, at d^2 = 4 twice in the other.
+        self.assertTrue(one_round_differs(cell((16, 100, 100), ("0", "1/4")), cell((16, 100, 100), ("0", "1/2")), Fraction(9)))
+        # Unlabelled sites with neighbours at d^2 = 1 only: two of them on a chain, four on a square net.
+        self.assertTrue(one_round_differs(cell((1, 100, 100)), cell((1, 1, 100)), Fraction(1)))
+
+        # Flags are JSON booleans; nothing else is coerced. `0` used to switch the 1-WL check off.
+        for flag in ("require_wl_blind", "require_wl_fixed_point"):
+            for bad in ("false", "true", 0, 1, None):
+                with self.assertRaisesRegex(ValueError, "true/false"):
+                    VW.verify_blind_crystal_pair({"pairs": [dict(base, wl_rounds=2, **{flag: bad})]})
+
+        # Shipped pairs: the seed ice pair and Slot 07 are fixed points; Slot 01 never claimed message passing.
+        seed = VW.verify_file(ROOT / "certs/car05_blind_crystal_seed.cert.json")["result"]["pairs_verified"]
+        self.assertEqual([r["wl_blind"] for r in seed], ["all_rounds", "not_certified"])
+        c7 = VW._strict_json_loads((ROOT / "certs/community/cubic_spinel_rods_vs_crankshafts.cert.json").read_text(encoding="utf-8"))
+        c7["pairs"][0]["require_wl_fixed_point"] = True
+        self.assertEqual(VW.verify_blind_crystal_pair(c7)["pairs_verified"][0]["wl_blind"], "all_rounds")  # 8 rounds, as shipped
+        # Slot 07 still refines in round 1 and is stable from round 2: one round certifies one round, two certify all.
+        c7["pairs"][0]["require_wl_fixed_point"] = False
+        tags = [VW.verify_blind_crystal_pair({"pairs": [dict(c7["pairs"][0], wl_rounds=k)]})["pairs_verified"][0]["wl_blind"] for k in (1, 2)]
+        self.assertEqual(tags, ["1_rounds", "all_rounds"])
+
 
 if __name__ == "__main__":
     unittest.main()
