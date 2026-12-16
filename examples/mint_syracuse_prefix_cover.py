@@ -142,6 +142,11 @@ def mint_q3_level(n: int, markov_m0: int = -1, sparse_tiers: int = -1, ring_dept
             )
             m_cur += 1
         cur_store = None
+        if 2 * len(cur_surv) > VW.MAX_PREFIX_NODES:
+            raise RuntimeError(
+                f"n={n}: {2 * len(cur_surv)} residue classes mod 3^{front_m} survive the Markov ring and sparse tiers, "
+                f"more than the referee's {VW.MAX_PREFIX_NODES}-node cap can cover (out of reach for this bound)"
+            )
         qm_f = 3 ** front_m
         qm_f1 = qm_f * 3
         for e_f in cur_surv:

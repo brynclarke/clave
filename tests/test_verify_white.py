@@ -872,6 +872,78 @@ class TestVerifyWhiteReferee(unittest.TestCase):
         h_345 = make_ball(lambda x, y, z: ((3 * x - 4 * y) // 5, (4 * x + 3 * y) // 5, z))
         self.assertEqual(h_id, h_345)
 
+    def test_44_sparse_tier_cannot_prune_orbit_positions_it_never_evaluated(self):
+        # Day-3 forgery: with a small Markov ring the backward windows of the tier candidates cover the whole
+        # half-orbit, so there is no chain start, nothing is evaluated, and unevaluated positions used to read
+        # as |v| = 0. A certificate with NO prefixes and NO leaves then "proved" any value for M_n.
+        def forged_cover(n, w_xi, m0, tiers):
+            _mh, rx0, ry0, rr0 = VW._build_q3_full_disk_ring_int128(m0)
+            ml, mh = VW._eval_skew_ray_from_q3_ring_int128(m0, rx0, ry0, rr0, n, w_xi, 0, 0)[0]
+            sc = 10 ** 30
+            lo, hi = (ml * sc) >> VW.BITS_128, -((-mh * sc) >> VW.BITS_128)
+            return {
+                "q": 3, "n": n, "witness_xi": w_xi, "enclosure": [f"{lo}/{sc}", f"{hi}/{sc}"],
+                "pruned_prefixes": [], "surviving_leaves": [],
+                "markov_base_ring_m0": m0, "sparse_orbit_tiers": tiers,
+            }, Fraction(hi, sc)
+
+        true_lo_m8 = VW._certify_q3_exhaustive_small(8)[8][0]
+        for m0, tiers in ((1, 1), (2, 1), (3, 1), (2, 3)):
+            g8, claimed_hi = forged_cover(8, 1, m0, tiers)
+            self.assertLess(claimed_hi, true_lo_m8)  # the claim is false: |v_8(1)| is far below M_8
+            with self.assertRaises(ValueError):
+                VW._verify_prefix_partition_and_negbin(g8)
+        # Same forgery against the shipped n = 26 value, and at the open n >= 51 target depth:
+        g26, claimed26 = forged_cover(26, 1 << 37, 2, 1)
+        self.assertLess(claimed26, Fraction(4779553138, 10 ** 12))
+        with self.assertRaises(ValueError):
+            VW._verify_prefix_partition_and_negbin(g26)
+        g51, _c51 = forged_cover(51, 1 << 75, 2, 1)
+        with self.assertRaises(ValueError):
+            VW._verify_prefix_partition_and_negbin(g51)
+        # Dense frontier (every class mod 3^10 a candidate, 2 tiers): rejected as soon as the tier evaluates nothing.
+        g30, _c30 = forged_cover(30, 1, 9, 2)
+        with self.assertRaisesRegex(ValueError, "could evaluate nothing"):
+            VW._verify_prefix_partition_and_negbin(g30)
+
+        # Exhaustive soundness at n = 9: a class may be pruned only if EVERY frequency in it is <= c_hi.
+        # m0 <= 5 covers the whole half-orbit (nothing may be pruned by the tier); m0 = 6, 7 leave real chains.
+        n = 9
+        _mh9, x9, y9, r9 = VW._build_q3_full_disk_ring_int128(n)
+        qn = 3 ** n
+        lo9 = [0] * qn
+        for xi in range(1, qn):
+            if xi % 3 != 0:
+                lo9[xi] = VW._disk_abs_interval((x9[xi], y9[xi], r9[xi]))[0]
+        m_true = max(lo9)
+        pruned_total = partial_runs = 0
+        for m0 in (1, 3, 5, 6, 7):
+            mh0, rx0, ry0, rr0 = VW._build_q3_full_disk_ring_int128(m0)
+            ub0 = VW._propagate_q3_markov_ring_ub_int128(mh0[m0], m0, n - m0)
+            qm0 = 3 ** m0
+            for tenths in (11, 9, 7, 5, 3):
+                hi_num, hi_den = m_true * tenths, 10 << VW.BITS_128  # c_hi = (tenths / 10) * M_9
+                surv = [e for e in range(1, qm0 // 2 + 1) if e % 3 != 0 and ub0[e] * hi_den > (hi_num << VW.BITS_128)]
+                store, m_cur = (rx0, ry0, rr0), m0
+                for _tier in range(2):
+                    if not surv or m_cur + 1 >= n:
+                        break
+                    qm_p, qm_n = 3 ** m_cur, 3 ** (m_cur + 1)
+                    cands = sorted(min(e + c * qm_p, qm_n - (e + c * qm_p)) for e in surv for c in (0, 1, 2))
+                    nxt, store = VW._sparse_orbit_tier_prune_q3_int128(
+                        m_cur, store, cands, n, hi_num, hi_den, keep_disks_for_next_tier=True
+                    )
+                    gone = set(cands) - set(nxt)
+                    pruned_total += len(gone)
+                    partial_runs += 1 if (gone and nxt) else 0
+                    for e in gone:
+                        for xi in range(e, qn, qm_n):
+                            self.assertLessEqual(lo9[xi] * hi_den, hi_num << VW.BITS_128)
+                            self.assertLessEqual(lo9[qn - xi] * hi_den, hi_num << VW.BITS_128)
+                    surv, m_cur = nxt, m_cur + 1
+        self.assertGreater(pruned_total, 50)  # the honest chain path still prunes (84 classes on this grid)
+        self.assertGreater(partial_runs, 3)
+
 
 if __name__ == "__main__":
     unittest.main()

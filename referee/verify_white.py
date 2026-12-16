@@ -1367,17 +1367,25 @@ def _sparse_orbit_tier_prune_q3_int128(
     else:
         p_idx_map, sx_p, sy_p, sr_p = parent_store
 
-    mh64_arr = [0] * (half_qm + 1)
+    # Soundness defaults: a position that no chain evaluates must read as the trivial enclosure |v| <= 1,
+    # never as 0. When the needed windows cover the whole half-orbit (small m_prev, or dense candidates)
+    # the cycle has no chain start, nothing below is evaluated, and every candidate must then SURVIVE.
+    ceil64_unit = ((2 * one128) >> 64) + 1
+    mh64_arr = [ceil64_unit] * (half_qm + 1)
     if keep_disks_for_next_tier:
         slot_map = [0] * (half_qm + 1)
         sx_cur = [0]
         sy_cur = [0]
-        sr_cur = [0]
+        sr_cur = [one128]  # slot 0 == "no stored disk" == unit disk (0, 0, ONE_128) for child-tier lookups
         sx_app, sy_app, sr_app = sx_cur.append, sy_cur.append, sr_cur.append
     else:
         slot_map = sx_cur = sy_cur = sr_cur = None
 
-    ceil64_unit = ((2 * one128) >> 64) + 1
+    if touched and not chain_starts:
+        # Whole half-orbit needed: no chain start, nothing evaluated, every candidate keeps the bound >= 1 > c_hi.
+        child_store = (slot_map, sx_cur, sy_cur, sr_cur) if keep_disks_for_next_tier else None
+        return list(cand_half_etas), child_store
+
     for c_start in chain_starts:
         ax = 0
         ay = 0
@@ -1701,6 +1709,20 @@ def _verify_prefix_partition_and_negbin(gcert: dict) -> dict:
             cur_half_surv = nxt_surv
             cur_store = nxt_store
             m_cur += 1
+            # A tier that kept no disk leaves only unit disks to its children: later tiers cannot prune at all,
+            # so the frontier is exactly 3^tiers_left times larger. Each unpruned class needs >= 1 listed cylinder.
+            tiers_left = sparse_tiers - idx_t - 1
+            blind_store = nxt_store is not None and len(nxt_store[1]) == 1
+            if blind_store and 2 * len(cur_half_surv) * (3 ** tiers_left) > MAX_PREFIX_NODES:
+                raise ValueError(
+                    f"Sparse orbit tier at depth {m_cur} could evaluate nothing: {2 * len(cur_half_surv) * (3 ** tiers_left)} "
+                    f"residue classes stay unpruned, more than the {MAX_PREFIX_NODES}-node cap can cover"
+                )
+        if 2 * len(cur_half_surv) > MAX_PREFIX_NODES:
+            raise ValueError(
+                f"Markov ring + sparse tiers leave {2 * len(cur_half_surv)} residue classes unpruned at depth {m_cur}: "
+                f"more than the {MAX_PREFIX_NODES}-node cap can cover"
+            )
         frontier_sparse_store = None
         cur_store = None
         qm_front = 3 ** ram_frontier_m
