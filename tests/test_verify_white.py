@@ -944,6 +944,21 @@ class TestVerifyWhiteReferee(unittest.TestCase):
         self.assertGreater(pruned_total, 50)  # the honest chain path still prunes (84 classes on this grid)
         self.assertGreater(partial_runs, 3)
 
+    def test_45_rejects_duplicate_json_object_keys(self):
+        # A certificate that states a key twice reads differently depending on the parser (first-wins vs last-wins).
+        raw = (ROOT / "certs/car01_pesp_farkas_seed.cert.json").read_text(encoding="utf-8")
+        dup = raw.rstrip().rstrip("}") + ', "claimed_lower_bound": "0", "claimed_lower_bound": "45"}'
+        with self.assertRaises(ValueError):
+            VW._strict_json_loads(dup)
+        with tempfile.TemporaryDirectory() as td:
+            dup_path = Path(td) / "dup.cert.json"
+            dup_path.write_text(dup, encoding="utf-8")
+            with self.assertRaises(ValueError):
+                VW.verify_file(dup_path)
+        with self.assertRaises(ValueError):
+            VW._strict_json_loads('{"a": {"b": 1, "b": 2}}')
+        self.assertEqual(VW._strict_json_loads('{"a": {"b": 1}, "c": {"b": 2}}'), {"a": {"b": 1}, "c": {"b": 2}})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -147,11 +147,22 @@ def _reject_json_decimal_token(tok: str):
     raise ValueError(f"Raw decimal/scientific or non-finite JSON token forbidden in `.cert.json`: {tok!r}")
 
 
+def _reject_duplicate_json_keys(pairs: list) -> dict:
+    """A repeated key is silently resolved last-wins by `json`; other readers may resolve it differently."""
+    out = {}
+    for key, val in pairs:
+        if key in out:
+            raise ValueError(f"Duplicate JSON object key forbidden in `.cert.json`: {key!r}")
+        out[key] = val
+    return out
+
+
 def _strict_json_loads(text: str):
     return json.loads(
         text,
         parse_float=_reject_json_decimal_token,
         parse_constant=_reject_json_decimal_token,
+        object_pairs_hook=_reject_duplicate_json_keys,
     )
 
 
