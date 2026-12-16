@@ -14,12 +14,12 @@ Both phenomena are governed by one cohomological equation—local edge differenc
 
 ## Mint Your First Proof Certificate in 5 Minutes
 
-Open **[`GOOD_FIRST_CERTS.md`](GOOD_FIRST_CERTS.md)** for **15 open targets** across three difficulty rungs and seven pure-stdlib certificate generators in `examples/`:
+Open **[`GOOD_FIRST_CERTS.md`](GOOD_FIRST_CERTS.md)** for **15 open targets** across three difficulty rungs and eight pure-stdlib certificate generators in `examples/`:
 
 ```sh
 python3 -I -B clave.py                                 # Scoreboard & SHA-256 manifest preflight
-python3 -I -B clave.py white                           # Verify all 3 seed + 12 community .cert.json proofs
-python3 -I -B -m unittest discover -s tests -v         # Run 43 unit, anti-forgery & PR-security tests
+python3 -I -B clave.py white                           # Verify all 3 seed + 14 community .cert.json proofs
+python3 -I -B -m unittest discover -s tests -v         # Run 44 unit, anti-forgery & PR-security tests
 python3 -I -B examples/mint_spinel_exchange_twins.py --out /tmp/slot07.cert.json
 ```
 

@@ -757,7 +757,7 @@ class TestVerifyWhiteReferee(unittest.TestCase):
         self.assertEqual(VW.OFFICIAL_PESPLIB_2026["BL1"], (2688, 7985, 6133852, 3668148))
         tally = Counter()
         targets = sorted((ROOT / "certs").glob("*.cert.json")) + sorted((ROOT / "certs/community").glob("*.cert.json"))
-        self.assertEqual(len(targets), 15)
+        self.assertEqual(len(targets), 17)
         for p in targets:
             VW.verify_file(p, topology_tally=tally)
         # 5 community White Dozen families + immutable Day-1 car05 seed (hex_tetrahedral_polytype) = 6 distinct families
@@ -1099,6 +1099,48 @@ class TestVerifyWhiteReferee(unittest.TestCase):
         st["pairs"][0].update({"require_wl_blind": True, "wl_rounds": 2})
         with self.assertRaisesRegex(ValueError, "1-WL message-passing colors differ"):
             VW.verify_blind_crystal_pair(st)
+
+    def test_48_central_value_enclosures_m100_to_m250_a_ray_crest_at_m160_and_their_two_gates(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("mint_central_values", ROOT / "examples/mint_central_values.py")
+        mint_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mint_mod)
+        p_cv = ROOT / "certs/community/syracuse_q3_central_values_m100_to_m250.cert.json"
+        cvs = VW._strict_json_loads(p_cv.read_text(encoding="utf-8"))["central_value_enclosures"]
+        self.assertEqual([(e["q"], e["m"], e["xi"]) for e in cvs], [(3, 100, 1), (3, 150, 1), (3, 200, 1), (3, 250, 1)])
+        # The generator reproduces the shipped m = 100 entry: |phi_100(1)| = 1.29665629552208...e-25, 15 digits.
+        e100 = mint_mod.central_enclosure(3, 100, 1, 15)
+        self.assertEqual(e100, cvs[0])
+        lo, hi = Fraction(e100["enclosure"][0]), Fraction(e100["enclosure"][1])
+        self.assertEqual((lo, hi - lo), (Fraction(129665629552208, 10 ** 39), Fraction(1, 10 ** 39)))
+
+        def cert_of(entry):
+            return {
+                "kind": "syracuse_wedge_rational", "q3_n1_cyclotomic": {"a": -1, "b": 1, "den": 3}, "q3_n1_M1_squared": "1/3",
+                "certified_crossovers": [], "central_value_enclosures": [entry],
+            }
+
+        def cert_with(enclosure):
+            return cert_of(dict(e100, enclosure=enclosure))
+
+        self.assertEqual(VW.verify_syracuse_wedge_rational(cert_with(e100["enclosure"]))["central_checked"], 1)
+        step = Fraction(2, 10 ** 39)
+        with self.assertRaises(ValueError):  # shifted by two units in the 15th digit: no longer contains the value
+            VW.verify_syracuse_wedge_rational(cert_with([str(lo + step), str(hi + step)]))
+        with self.assertRaises(ValueError):  # contains the value, absolutely tiny, but relatively vacuous
+            VW.verify_syracuse_wedge_rational(cert_with([str(lo / 2), str(hi)]))
+
+        # One entry off the centre: xi = 2^247, the crest of the doubling ray at m = 160. The generator reproduces the
+        # shipped entry, |phi_160(2^247)| = 3.18013158545913...e-07, which is a lower bound for M_160(2, 3).
+        p_crest = ROOT / "certs/community/syracuse_q3_ray_crest_m160.cert.json"
+        crest = VW._strict_json_loads(p_crest.read_text(encoding="utf-8"))["central_value_enclosures"]
+        self.assertEqual([(e["q"], e["m"], e["xi"]) for e in crest], [(3, 160, 2 ** 247)])
+        e160 = mint_mod.central_enclosure(3, 160, 2 ** 247, 15)
+        self.assertEqual(e160, crest[0])
+        c_lo, c_hi = Fraction(e160["enclosure"][0]), Fraction(e160["enclosure"][1])
+        self.assertEqual((c_lo, c_hi - c_lo), (Fraction(318013158545913, 10 ** 21), Fraction(1, 10 ** 21)))
+        with self.assertRaisesRegex(ValueError, "Invalid central/ray frequency"):  # 3 * 2^245 is not a unit modulo 3
+            VW.verify_syracuse_wedge_rational(cert_of(dict(e160, xi=3 * 2 ** 245)))
 
 
 if __name__ == "__main__":
