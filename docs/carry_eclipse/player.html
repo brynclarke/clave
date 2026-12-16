@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hear the carry eclipse</title>
+<style>
+  body { max-width: 34rem; padding: 1rem; margin: 6vh auto; font: 1.1rem/1.5 system-ui; background: #111724; color: #eff4f9 }
+  h1 { font-size: 1.7rem }
+  button { padding: .8rem; font: inherit; border: 0; border-radius: .4rem; width: 44%; margin: .3rem; color: #102434; background: #83e0ce }
+  button:disabled { opacity: .45 }
+  button:not(:disabled) { cursor: pointer }
+  #status { color: #ffe195 }
+</style>
+<h1>Hear the carry eclipse</h1>
+<p>One upper voice follows the lower one exactly, a little quieter. The other
+changes its own balance and timing. Which one moves independently?</p>
+<p>Start at low volume. Play both clips as often as you like. X and Y are
+shuffled separately for each pair. Choose even if unsure.</p>
+<p id="status" aria-live="polite"></p>
+<section hidden>
+  <button onclick="playClip(0)">Play X</button>
+  <button onclick="playClip(1)">Play Y</button>
+  <br>
+  <button disabled onclick="choose('X')">Choose X</button>
+  <button disabled onclick="choose('Y')">Choose Y</button>
+</section>
+<script>
+const clips = /*clips*/[];
+const answers = /*answers*/'';
+const statusLine = document.querySelector('#status');
+const panel = document.querySelector('section');
+const buttons = panel.querySelectorAll('button');
+const audio = new Audio();
+let picks = '', played = 0;
+
+function showPair() {
+  played = 0;
+  buttons[2].disabled = buttons[3].disabled = true;
+  panel.hidden = !answers || picks.length === answers.length;
+  if (!answers) {
+    statusLine.textContent = 'Run examples/carry_eclipse.py --wav DIR and open DIR/listen.html.';
+  } else if (panel.hidden) {
+    const hits = [...picks].filter((c, i) => c === answers[i]).length;
+    statusLine.textContent = `${hits}/${answers.length} correct. Your choices: ${picks}.`;
+  } else {
+    statusLine.textContent = `Pair ${picks.length + 1} of ${answers.length}`;
+  }
+}
+
+function playClip(i) {
+  audio.src = 'data:audio/wav;base64,' + clips[2 * picks.length + i];
+  audio.onended = () => {
+    played |= 1 << i;
+    buttons[2].disabled = buttons[3].disabled = played !== 3;
+  };
+  audio.play().catch(error => {
+    if (error.name !== 'AbortError') statusLine.textContent = error.message;
+  });
+}
+
+function choose(label) {
+  audio.pause();
+  picks += label;
+  showPair();
+}
+showPair();
+</script>
+</html>

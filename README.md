@@ -19,11 +19,13 @@ Open **[`GOOD_FIRST_CERTS.md`](GOOD_FIRST_CERTS.md)** for **15 open targets** ac
 ```sh
 python3 -I -B clave.py                                 # Scoreboard & SHA-256 manifest preflight
 python3 -I -B clave.py white                           # Verify all 3 seed + 10 community .cert.json proofs
-python3 -I -B -m unittest discover -s tests -v         # Run 41 unit, anti-forgery & PR-security tests
+python3 -I -B -m unittest discover -s tests -v         # Run unit, anti-forgery & PR-security tests
 python3 -I -B examples/mint_spinel_exchange_twins.py --out /tmp/slot07.cert.json
 ```
 
 **Hear the seam.** Tap `abbabaaabaaa` and `aaabbaababaa`, accenting the `b`s. They have identical accent-pair counts at every cyclic lag. If each click throws a railway switch, will the two timetables cost the same? Run `python3 -I -B examples/rhythm_lift.py` (add `--out-dir /tmp/rhythm` to keep the four proofs).
+
+**Predict the eclipse.** `python3 -I -B examples/carry_eclipse.py --envelope` uses 120 levels to predict when `8997` overtakes `2999` at `q = 3001`: level **1543** on the octave grid, **1549** in a smooth interpolation. Use `--mint /tmp/e.cert.json` for the referee's discrete proof, or `--wav /tmp/eclipse` and open `/tmp/eclipse/listen.html` for a blind listening test ending at 1200. The [sealed almanac and succession law](docs/carry_eclipse/README.md) distinguish the known target from the 35 blind moduli.
 
 <details>
 <summary>How to hide the difference for arbitrarily long excerpts</summary>
