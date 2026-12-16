@@ -753,11 +753,11 @@ class TestVerifyWhiteReferee(unittest.TestCase):
             self.assertGreater(lo, Fraction(0, 1), f"Positivity lost at m={m_val}")
             self.assertLessEqual(hi - lo, Fraction(1, 1000000000), f"Width > 1e-9 at m={m_val}")
 
-    def test_40_pesplib_bl1_faust_primal_and_all_13_day3_certs_pass_across_6_crystal_families(self):
+    def test_40_pesplib_bl1_faust_primal_and_all_certs_pass_across_6_crystal_families(self):
         self.assertEqual(VW.OFFICIAL_PESPLIB_2026["BL1"], (2688, 7985, 6133852, 3668148))
         tally = Counter()
         targets = sorted((ROOT / "certs").glob("*.cert.json")) + sorted((ROOT / "certs/community").glob("*.cert.json"))
-        self.assertEqual(len(targets), 13)
+        self.assertEqual(len(targets), 14)
         for p in targets:
             VW.verify_file(p, topology_tally=tally)
         # 5 community White Dozen families + immutable Day-1 car05 seed (hex_tetrahedral_polytype) = 6 distinct families

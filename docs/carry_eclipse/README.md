@@ -46,7 +46,13 @@ At 1543 the third harmonic **still has the shorter interpolated crest**, yet win
 * **Stroboscope.** Over 1511–1575 the fractional headrooms cover the circle with maximum gap 0.0246 octave. But the winning rays are exactly `2n+9` and `2n+10`. Their actual `τ` advances by `log₂3001−2 ≈ 9.551` octaves per level. At 1543 they are **14,717 and 14,714 octaves below** the lip. Folding headroom mod 1 mixes different parts of the profile; after recentering at `2n`, the sampling grid is stationary.
 * **Fixed-depth control.** At `m=24`, `L=3`, let `x = 2999·2^53`. Both `x` and `x+3001³` freeze the same first three kicks. They differ by just `1.44e−9` octave but their magnitudes are `0.59895058` and `0.00000133605`. At the congruent point nearest `√2·x` the magnitude is `0.00000206473`; at `2x` (the next true ray) it is `0.59444352`. Changing the higher digits need not interpolate a doubling ray. The certificate contains five points for each seed: `x`, `x+q³`, the congruent points nearest `√2·x` and just below `2x`, and `2x`, with `x=c·2^53`.
 
-Instead, `--envelope` continues the transfer kernel locally to real `r` with `Γ(y)/(Γ(m)Γ(y−m+1))·2^{-y}`. An independent degree-eight interpolation of `log|u|` on the nine exact-disk centers around each integer maximum agrees in height within `3e−13` over 1480–1620. Both put the smooth sign change at **1549**. At 1543 the crests lie at `3095.2911` and `3096.0407`. Rounding costs the deferent `1.57e−6` and the harmonic `3.0e−8`. This changes a smooth deficit of `1.48e−6` to a grid lead of `5.79e−8`.
+**1549 is the first integer depth in this window at which the Gamma-interpolated harmonic crest is higher.** `--envelope` continues the transfer kernel locally to real `r` with `Γ(y)/(Γ(m)Γ(y−m+1))·2^{-y}`. It does not rotate the headroom phase or fit a three-point parabola. An independent degree-eight interpolation of `log|u|` on the nine disk centers around each integer maximum agrees in height within `3e−13` over 1480–1620. At 1543 the crests lie at `3095.2911` and `3096.0407`. Rounding costs the deferent `1.57e−6` and the harmonic `3.0e−8`. This changes a smooth deficit of `1.48e−6` to a grid lead of `5.79e−8`.
+
+**1546 is not a retake.** Write `D_n = W_n(q,3(q−2)) − W_n(q,q−2)`. Direct calls to the unchanged evaluator with `n_max=1546`, subtracting opposite interval endpoints, give
+
+`275749690781111666990420677494220 ≤ 2^128 D_1546 ≤ 275749690796813065750171063713452`.
+
+That is **positive** (`≈ 8.103555094e−7`). The winning exponents are 3101 and 3102. Although fractional headroom rotates, the maxima advance by **two integer rays per level**, not by `log₂q`. As a separate check, for three neighboring magnitudes `a,b,c` centered at the maximum, the parabolic vertex height `b − (a−c)² / (8(a−2b+c))` gives harmonic-minus-deferent gaps `−2.35e−7` at 1548 and `+1.23e−8` at 1549. The two interpolations agree on the integer depth, not on the exact heights.
 
 There is **no retake through 2000** in the exact traces. The harmonic's smallest positive lead is at 1543. A further 161 logarithmically spaced model samples from 1600 to 10⁶ show no retake either; they do not exclude one between samples. Only the discrete comparison is certified.
 
@@ -72,7 +78,13 @@ Scored against 70 exact traces using referee arithmetic. A sign counts only when
 
 The count is mostly negatives. The **only blind change above 120** is the retake at 347, residual zero. The three upward events are all at prime moduli, but nearby primes 2999 and 3011 have none. This is not smooth in `q`; one late upward event, already known, cannot establish quantization by convergent periods. The predictor uses the shallow complex profile, not a fitted period.
 
-[`carry_eclipse.cert.json`](carry_eclipse.cert.json) certifies all three upward events. The schema only accepts rival-over-law events. Four central values anchor the 3023 retake at 346 and 347 (both seeds use `r=701` then `703`). [`SCORE.json`](SCORE.json) records the full-trace comparisons. To rerun a trace from the repo root use `eclipse_lab.exact_trace(q, c, 1600, windows=set())` with `docs/carry_eclipse` on the Python path. It adds a read-only capture hook to the evaluator in memory. The referee file and the two sealed generators are unchanged.
+### The 3023 retake
+
+The [community certificate](../../certs/community/syracuse_q3023_n17.cert.json) proves **only** the upward crossing at 17. Multiple entries for the same `q` are legal, but each requires `D_{n−1} < 0 < D_n`. The exact trace has `D_n < 0` on 2–16, `D_n > 0` on 17–346 and `D_n < 0` on 347–1600. There is no second upward crossing to put in a Darboux pair. Even two upward crossings would only bracket a loss of the lead, not date it.
+
+`python3 -I -B docs/carry_eclipse/audit.py retake` verifies the community file, then recomputes **both full maxima** in parallel with `_certify_wedge_int128_from_scratch(3023, 347, c)` for `c=3021,9063`. The rational intervals imply `1.2440e−6 < D_346 < 1.2441e−6` and `−3.6192e−6 < D_347 < −3.6191e−6`. This separate check runs in the unit suite. It is not an extra claim interpreted by the JSON referee.
+
+[`carry_eclipse.cert.json`](carry_eclipse.cert.json) certifies all three upward events. Four additional central values anchor the 3023 rays at 346 and 347 (both seeds use `r=701` then `703`). [`SCORE.json`](SCORE.json) records the full-trace comparisons. To rerun a trace from the repo root use `eclipse_lab.exact_trace(q, c, 1600, windows=set())` with `docs/carry_eclipse` on the Python path. It adds a read-only capture hook to the evaluator in memory. The referee file and the two sealed generators are unchanged.
 
 ## 4. Succession beyond `4q`
 
@@ -84,7 +96,23 @@ The seal covered every odd `k ≤ 25` at 3001. Deep levels for `k ≥ 5` had not
 
 **No infinite ceiling is established.** A post-hoc transfer scan of all odd `k ≤ 201` gives the same leader sequence through 1600. It is not a deep exact scan of those extra 88 seeds. A fixed-`k` asymptotic cannot be maximized over an unbounded family without controlling both `|Λ_k|` and the approximation error uniformly in `k`. In particular, when `log₂k` is comparable to `(log₂q−2)T`, the lip can enter the profile at the freeze depth. Neither indefinite succession nor `k_max(3001)=3` follows. Seven other moduli (2989, 2993, 3019, 3023, 301, 30001 and 30035) also had mass champions 1 or 3 among odd units `k ≤ 63`.
 
-The plateau shortens by `log₂k` octaves, but the low-level phase kicks need not cost a fixed amount: their complex sum can cancel less. Composite `k=9` falls below primes 5 and 11 but above prime 7 in mass. It overtakes 7 at 65, well after 11 overtakes 9 at 11. This sample does not support a simple prime/composite ordering.
+### Digit tiers and the square seed (post-seal)
+
+For `3 ≤ k ≤ 201` at `q=3001`, `k(q−2) = (k−1)q + (q−2k)` has two base-`q` digits, unlike `q−2`. As `k` grows, the residual `2k` grows and the available headroom shrinks by `log₂k` octaves relative to the fundamental. That explains the geometry, not a monotone ordering: the low-level phases add as complex numbers. The largest measured model mass among odd `5 ≤ k ≤ 201` is `15.62034` at **11**, below `17.11230` at 3 but above 5, 7 and 9. In particular 9 overtakes 7 at 65, well after 11 overtakes 9 at 11.
+
+At `k=q+2`, the seed `q²−4 = (q−1)q + (q−4)` still has two digits, but its defect relative to `q²` is only `4/q²`. It is a unit for every odd `q`. At depth 2 only `r=0` is legal for this seed; the next depth opens a new range of rays. In **all 14 odd bases from 9 to 35**, the ratio `W_n(q,q²−4)/W_n(q,q−2)` has its unique maximum at **3** over `2 ≤ n ≤ 600`. Even the closest, `q=31`, reaches only `0.905157` (rounded). There is no second leadership change.
+
+| q | Levels where the square seed beats the third harmonic, not the fundamental |
+|:--|:--|
+| 9, 15, 21, 27, 33 | Third harmonic excluded: `3` divides `q` |
+| 13, 17, 23, 25 | None |
+| 11, 19, 29 | 3 only |
+| 31, 35 | 3–4 |
+| 3001 (extended through 1600) | 3–7 |
+
+At `q=3001` the seed `9,005,997` reaches `0.988326` of the fundamental at 3, its best ratio. At 1543 its maximum is `0.07978178` versus `0.11952336` for the fundamental. Its level-120 mass is `11.38031`. The cancellation produces an early advantage over **one** competitor, not a successor to the leader.
+
+[`square_tier.cert.json`](square_tier.cert.json) checks 85 individual frequencies at the closest approaches and on both sides of the transient swaps. The `squares` audit independently enumerates the full wedges, checks that the ratios have unique maxima below one, and reproduces the anchors. The central-value depth cap applies to `m`, not the size of the seed; the fast certificate uses only `m=2…8`.
 
 ## 5. Hearing it before certifying it
 
@@ -114,7 +142,7 @@ The proposed linear drift is not apparent. On the disk centers, `arg(v(r+1)·con
 | 1200 | +0.000200 | −0.000030 | +0.102 |
 | 1543 (outside test) | +0.000170 | −0.000023 | +0.082 |
 
-No human responses were collected. To score a participant's recorded string against the original printed commitment, or replicate the machine test with a fresh shuffle:
+To score a participant's recorded string against the original printed commitment, or replicate the machine test with a fresh shuffle:
 
 ```sh
 python3 -I -B docs/carry_eclipse/listen.py /tmp/eclipse/eclipse_trials --measure
@@ -126,6 +154,10 @@ python3 -I -B docs/carry_eclipse/listen.py /tmp/eclipse --score "$CHOICES" "$KEY
 ```sh
 python3 -I -B examples/carry_eclipse.py --envelope                   # q=3001, k=3
 python3 -I -B examples/carry_eclipse.py --q 3019                     # a shallow eclipse at n=22
+python3 -I -B docs/carry_eclipse/audit.py retake                     # community proof + exact 346/347 comparison
+python3 -I -B docs/carry_eclipse/audit.py head-start                 # exact 1545/1546 comparison
+python3 -I -B referee/verify_white.py docs/carry_eclipse/square_tier.cert.json
+python3 -I -B docs/carry_eclipse/audit.py squares                    # full scan; several minutes
 python3 -I -B referee/verify_white.py docs/carry_eclipse/carry_eclipse.cert.json
 sha256sum docs/carry_eclipse/SEALED_ECLIPSE_ALMANAC.json docs/carry_eclipse/almanac.py docs/carry_eclipse/eclipse_lab.py
 python3 -I -B docs/carry_eclipse/almanac.py seal /tmp/reseal.json    # byte-identical, ~2 min

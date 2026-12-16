@@ -6,3 +6,9 @@ __pycache__/
 .clave/
 .clave_*/
 .DS_Store
+
+# Generated blind listening trials and their answer key
+carry-eclipse-listening-test.zip
+eclipse_[XY].wav
+eclipse_trials/
+eclipse_KEY.json
