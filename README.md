@@ -19,7 +19,7 @@ Open **[`GOOD_FIRST_CERTS.md`](GOOD_FIRST_CERTS.md)** for **15 open targets** ac
 ```sh
 python3 -I -B clave.py                                 # Scoreboard & SHA-256 manifest preflight
 python3 -I -B clave.py white                           # Verify all 3 seed + 15 community .cert.json proofs
-python3 -I -B -m unittest discover -s tests -v         # Run 48 unit, anti-forgery & PR-security tests
+python3 -I -B -m unittest discover -s tests -v         # Run 54 unit, anti-forgery & PR-security tests
 python3 -I -B examples/mint_spinel_exchange_twins.py --out /tmp/slot07.cert.json
 ```
 
