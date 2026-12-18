@@ -4,13 +4,62 @@ set -eu
 
 SRC_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 CLEAN_LOT="$(mktemp -d /tmp/clave_sengu_XXXXXX)"
-trap 'rm -rf "$CLEAN_LOT"' EXIT
-
-cp -R "$SRC_ROOT"/. "$CLEAN_LOT"/
-cd "$CLEAN_LOT"
+META_DIR="$(mktemp -d /tmp/clave_sengu_meta_XXXXXX)"
+trap 'rm -rf "$CLEAN_LOT" "$META_DIR"' EXIT
 
 echo "[1/11] Verifying pre-run SHA256SUMS manifest..."
+# The lot is filled from what SHA256SUMS lists and nothing else (plus the manifest and .git).
+# In the lot, SHA256SUMS must list every non-.git file once with a matching digest, here and
+# again at [11/11], and must match git ls-files wherever a git index tracks it. A .git that
+# git cannot read stops the lot; a copy with no index passes with one notice.
+cd "$SRC_ROOT"
+cut -c67- SHA256SUMS | while IFS= read -r f; do
+    case "$f" in ''|/*|..|../*|*/..|*/../*) echo "SHA256SUMS: unusable path: '$f'" >&2; exit 1 ;; esac
+    mkdir -p "$CLEAN_LOT/$(dirname -- "$f")"
+    cp -p -- "$f" "$CLEAN_LOT/$f"
+done
+cp -p SHA256SUMS "$CLEAN_LOT/"
+if [ -e .git ]; then cp -R .git "$CLEAN_LOT/"; fi
+cd "$CLEAN_LOT"
 sha256sum -c --quiet SHA256SUMS
+# Sound the working files on disk in CLEAN_LOT in every mode (clone, worktree, submodule, vendored, or export),
+# and compare against git ls-files whenever a repository tracks this tree.
+cut -c67- SHA256SUMS | LC_ALL=C sort >"$META_DIR/listed.raw"
+LC_ALL=C sort -u "$META_DIR/listed.raw" >"$META_DIR/listed.u"
+uniq -d "$META_DIR/listed.raw" >"$META_DIR/dups"
+find . -name .git -prune -o ! -type d ! -path ./SHA256SUMS -print | sed 's|^\./||' | LC_ALL=C sort -u >"$META_DIR/disk.u"
+
+INDEX_AT="$SRC_ROOT"
+if [ -d .git ]; then INDEX_AT="$CLEAN_LOT"; fi
+if [ ! -e "$SRC_ROOT/.git" ] && ! git -C "$INDEX_AT" ls-files --error-unmatch SHA256SUMS >/dev/null 2>&1; then
+    LC_ALL=C comm -23 "$META_DIR/disk.u" "$META_DIR/listed.u" >"$META_DIR/dsk_unlisted"
+    LC_ALL=C comm -13 "$META_DIR/disk.u" "$META_DIR/listed.u" >"$META_DIR/lst_missing"
+    if [ -s "$META_DIR/dsk_unlisted" ] || [ -s "$META_DIR/lst_missing" ] || [ -s "$META_DIR/dups" ]; then
+        echo "SHA256SUMS and the exported clean-lot files differ:" >&2
+        sed 's/^/  on disk, not listed: /' "$META_DIR/dsk_unlisted" >&2
+        sed 's/^/  listed, not on disk: /' "$META_DIR/lst_missing" >&2
+        sed 's/^/  listed twice: /' "$META_DIR/dups" >&2
+        exit 1
+    fi
+    echo "SHA256SUMS: digests and disk-file bijection verified; git-index coverage unverified (no git repository tracks $SRC_ROOT/SHA256SUMS)"
+else
+    if ! git -C "$INDEX_AT" rev-parse --is-inside-work-tree >/dev/null; then
+        echo "SHA256SUMS: cannot compare against tracked paths; no git index at $SRC_ROOT" >&2
+        exit 1
+    fi
+    git -C "$INDEX_AT" -c core.quotePath=off ls-files | grep -vx SHA256SUMS | LC_ALL=C sort -u >"$META_DIR/tracked.u"
+    LC_ALL=C comm -23 "$META_DIR/tracked.u" "$META_DIR/listed.u" >"$META_DIR/trk_unlisted"
+    LC_ALL=C comm -13 "$META_DIR/tracked.u" "$META_DIR/listed.u" >"$META_DIR/lst_untracked"
+    LC_ALL=C comm -23 "$META_DIR/disk.u" "$META_DIR/listed.u" | LC_ALL=C comm -23 - "$META_DIR/trk_unlisted" >"$META_DIR/dsk_untracked"
+    if [ -s "$META_DIR/trk_unlisted" ] || [ -s "$META_DIR/lst_untracked" ] || [ -s "$META_DIR/dsk_untracked" ] || [ -s "$META_DIR/dups" ]; then
+        echo "SHA256SUMS and the clean-lot tree differ:" >&2
+        sed 's/^/  tracked, not listed: /' "$META_DIR/trk_unlisted" >&2
+        sed 's/^/  listed, not tracked: /' "$META_DIR/lst_untracked" >&2
+        sed 's/^/  untracked on disk, not listed: /' "$META_DIR/dsk_untracked" >&2
+        sed 's/^/  listed twice: /' "$META_DIR/dups" >&2
+        exit 1
+    fi
+fi
 
 echo "[2/11] Running runtime preflight, C99/Python bit-parity & standalone 1-file check..."
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B clave.py >/dev/null
@@ -59,4 +108,11 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B ci/verify_peer_probes.py
 
 echo "[11/11] Verifying post-run SHA256SUMS immutability..."
 sha256sum -c --quiet SHA256SUMS
+find . -name .git -prune -o ! -type d ! -path ./SHA256SUMS -print | sed 's|^\./||' | LC_ALL=C sort -u >"$META_DIR/post_disk.u"
+LC_ALL=C comm -23 "$META_DIR/post_disk.u" "$META_DIR/listed.u" >"$META_DIR/post_created"
+if [ -s "$META_DIR/post_created" ]; then
+    echo "CLEAN_LOT post-run immutability violated by newly created files:" >&2
+    sed 's/^/  created during run, not listed: /' "$META_DIR/post_created" >&2
+    exit 1
+fi
 echo "CLEAN_LOT_REBUILD_OK (11/11 stages passed, 0 byte mutations)"

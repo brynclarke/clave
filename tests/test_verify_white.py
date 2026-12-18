@@ -1154,6 +1154,73 @@ class TestVerifyWhiteReferee(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Invalid central/ray frequency"):  # 3 * 2^245 is not a unit modulo 3
             VW.verify_syracuse_wedge_rational(cert_of(dict(e160, xi=3 * 2 ** 245)))
 
+    def test_49_scar_isqrt_ceil_frac_square_equality_branch_L1912(self):
+        self.assertEqual(VW._isqrt_ceil_frac(Fraction(4, 1)), 2)
+        self.assertEqual(VW._isqrt_ceil_frac(Fraction(5, 1)), 3)
+        self.assertEqual(VW._isqrt_ceil_frac(Fraction(9, 1)), 3)
+
+    def test_50_scar_unlabelled_4loop_z_shift_midpoint_guard_L2262(self):
+        g_cube = [
+            [Fraction(4), Fraction(0), Fraction(0)],
+            [Fraction(0), Fraction(4), Fraction(0)],
+            [Fraction(0), Fraction(0), Fraction(4)],
+        ]
+        pts_z = [
+            [Fraction(0), Fraction(0), Fraction(1, 2)],
+            [Fraction(1, 2), Fraction(0), Fraction(0)],
+            [Fraction(1, 2), Fraction(1, 2), Fraction(1, 2)],
+        ]
+        self.assertEqual(
+            VW._universal_cover_nb_loops_per_site(g_cube, pts_z, Fraction(2), loop_len=4, species=None),
+            Fraction(48, 1),
+        )
+
+    def test_51_scar_extract_balls_grid_square_y_shift_boundary_L2494(self):
+        atoms = [["A", 0, 0, 0, 0], ["A", 0, 0, 2, 0], ["A", 0, 2, 0, 0]]
+        balls = VW._extract_balls_grid(atoms, (10, 10, 10), 4, {"A": 0})
+        self.assertEqual(len(balls[0][1]), 2)
+        self.assertEqual([row[0] for row in balls[0][1]], [4, 4])
+
+    def test_52_scar_cubic_so3_prefix_tie_break_rotation_invariance_L2564(self):
+        b_orig = [(0, [(1, 1, 0, 0, 0), (1, -1, 0, 0, 0), (2, 0, 1, 1, 1), (2, 0, -1, 1, 0)])]
+        b_rot = [(0, [(1, 1, 0, 0, 0), (1, -1, 0, 0, 0), (2, 0, -1, 1, 1), (2, 0, -1, -1, 0)])]
+        self.assertEqual(
+            VW._so3_ball_multiset_digest(b_orig, r2_cut=2, inner_filter_r2=1),
+            VW._so3_ball_multiset_digest(b_rot, r2_cut=2, inner_filter_r2=1),
+        )
+
+    def test_53_scar_continuous_so3_outer_shell_tie_to_end_bounds_L2674(self):
+        vecs_25 = [
+            (25, vx, vy, vz, 1)
+            for vx in range(-5, 6)
+            for vy in range(-5, 6)
+            for vz in range(-5, 6)
+            if vx * vx + vy * vy + vz * vz == 25
+        ]
+        outer_45 = vecs_25[:25] + [(25, vx, vy, vz, 2) for (_, vx, vy, vz, _) in vecs_25[:20]]
+        nbrs_49 = sorted([(1, 1, 0, 0, 0), (1, -1, 0, 0, 0), (2, 0, 1, 1, 0), (2, 0, -1, -1, 0)] + outer_45)
+        self.assertEqual(len(nbrs_49), 49)
+        digest = VW._so3_continuous_ball_canonical_hash(0, nbrs_49)
+        self.assertEqual(len(digest), 24)
+
+    def test_54_scar_continuous_so3_prefix_48_tie_break_on_tail_L2698(self):
+        v4_pts = []
+        seeds = [(1,1,2), (1,2,1), (2,1,1), (1,1,3), (1,3,1), (3,1,1), (1,2,2), (2,1,2), (2,2,1), (1,2,3), (2,1,3)]
+        for vx, vy, vz in seeds:
+            r2 = vx * vx + vy * vy + vz * vz
+            for x, y, z in sorted({(vx, vy, vz), (vx, -vy, -vz), (-vx, vy, -vz), (-vx, -vy, vz)}):
+                v4_pts.append((r2, x, y, z, 2))
+        base_51 = sorted(
+            [(1, 1, 0, 0, 0), (1, -1, 0, 0, 0), (1, 0, 1, 0, 1), (1, 0, -1, 0, 1)]
+            + v4_pts
+            + [(30, -1, -2, 5, 3), (30, -2, 1, 5, 3), (30, -1, 5, -2, 3)]
+        )
+        rot_rz180 = sorted((r2, -vx, -vy, vz, sj) for (r2, vx, vy, vz, sj) in base_51)
+        rot_rx180 = sorted((r2, vx, -vy, -vz, sj) for (r2, vx, vy, vz, sj) in base_51)
+        h0 = VW._so3_continuous_ball_canonical_hash(0, base_51)
+        self.assertEqual(h0, VW._so3_continuous_ball_canonical_hash(0, rot_rz180))
+        self.assertEqual(h0, VW._so3_continuous_ball_canonical_hash(0, rot_rx180))
+
 
 if __name__ == "__main__":
     unittest.main()
