@@ -15,6 +15,7 @@ echo "[1/11] Verifying pre-run SHA256SUMS manifest..."
 cd "$SRC_ROOT"
 cut -c67- SHA256SUMS | while IFS= read -r f; do
     case "$f" in ''|/*|..|../*|*/..|*/../*) echo "SHA256SUMS: unusable path: '$f'" >&2; exit 1 ;; esac
+    if [ -L "$f" ]; then echo "SHA256SUMS: symbolic link, not copied: '$f'" >&2; exit 1; fi
     mkdir -p "$CLEAN_LOT/$(dirname -- "$f")"
     cp -p -- "$f" "$CLEAN_LOT/$f"
 done
@@ -27,7 +28,7 @@ sha256sum -c --quiet SHA256SUMS
 cut -c67- SHA256SUMS | LC_ALL=C sort >"$META_DIR/listed.raw"
 LC_ALL=C sort -u "$META_DIR/listed.raw" >"$META_DIR/listed.u"
 uniq -d "$META_DIR/listed.raw" >"$META_DIR/dups"
-find . -name .git -prune -o ! -type d ! -path ./SHA256SUMS -print | sed 's|^\./||' | LC_ALL=C sort -u >"$META_DIR/disk.u"
+find . -path ./.git -prune -o ! -type d ! -path ./SHA256SUMS -print | sed 's|^\./||' | LC_ALL=C sort -u >"$META_DIR/disk.u"
 
 INDEX_AT="$SRC_ROOT"
 if [ -d .git ]; then INDEX_AT="$CLEAN_LOT"; fi
@@ -108,7 +109,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B ci/verify_peer_probes.py
 
 echo "[11/11] Verifying post-run SHA256SUMS immutability..."
 sha256sum -c --quiet SHA256SUMS
-find . -name .git -prune -o ! -type d ! -path ./SHA256SUMS -print | sed 's|^\./||' | LC_ALL=C sort -u >"$META_DIR/post_disk.u"
+find . -path ./.git -prune -o ! -type d ! -path ./SHA256SUMS -print | sed 's|^\./||' | LC_ALL=C sort -u >"$META_DIR/post_disk.u"
 LC_ALL=C comm -23 "$META_DIR/post_disk.u" "$META_DIR/listed.u" >"$META_DIR/post_created"
 if [ -s "$META_DIR/post_created" ]; then
     echo "CLEAN_LOT post-run immutability violated by newly created files:" >&2
