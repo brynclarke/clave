@@ -1,0 +1,296 @@
+{
+  "car": 5,
+  "date": "2026-12-18",
+  "finite_pauling_nagle_identities": [
+    {
+      "edges": 8,
+      "euler_weight_sum": "32/9",
+      "eulerian_subgraphs": 32,
+      "graph": "Ih_1x1x1_quotient_multigraph",
+      "ice_orientations_W": 18,
+      "vertices": 4
+    },
+    {
+      "edges": 12,
+      "euler_weight_sum": "2432/729",
+      "eulerian_subgraphs": 128,
+      "graph": "Octahedron_K222",
+      "ice_orientations_W": 38,
+      "vertices": 6
+    },
+    {
+      "edges": 16,
+      "euler_weight_sum": "2560/729",
+      "eulerian_subgraphs": 512,
+      "graph": "Bipartite_K44",
+      "ice_orientations_W": 90,
+      "vertices": 8
+    }
+  ],
+  "five_water_frameworks": {
+    "Ic": {
+      "bonds_per_primitive_cell": 4,
+      "cycles_per_cell_L4_to_L8": {
+        "4": 0,
+        "5": 0,
+        "6": 4,
+        "7": 0,
+        "8": 6
+      },
+      "cycles_per_site_L4_to_L8": {
+        "4": "0",
+        "5": "0",
+        "6": "2",
+        "7": "0",
+        "8": "3"
+      },
+      "euler_3torus_cage_closure": null,
+      "first_order_ring_W_per_site": "1097/729",
+      "max_bond_d2": "3/4",
+      "min_nonbond_d2": "2",
+      "pauling_base_W": "3/2",
+      "space_group": "Fd-3m (No. 227, primitive FCC)",
+      "vertices_per_primitive_cell": 2
+    },
+    "Ih": {
+      "bonds_per_primitive_cell": 8,
+      "cycles_per_cell_L4_to_L8": {
+        "4": 0,
+        "5": 0,
+        "6": 8,
+        "7": 0,
+        "8": 12
+      },
+      "cycles_per_site_L4_to_L8": {
+        "4": "0",
+        "5": "0",
+        "6": "2",
+        "7": "0",
+        "8": "3"
+      },
+      "euler_3torus_cage_closure": null,
+      "first_order_ring_W_per_site": "1097/729",
+      "max_bond_d2": "3/8",
+      "min_nonbond_d2": "1",
+      "pauling_base_W": "3/2",
+      "space_group": "P6_3/mmc (No. 194)",
+      "vertices_per_primitive_cell": 4
+    },
+    "sH": {
+      "bonds_per_primitive_cell": 68,
+      "cycles_per_cell_L4_to_L8": {
+        "4": 3,
+        "5": 30,
+        "6": 7,
+        "7": 12,
+        "8": 126
+      },
+      "cycles_per_site_L4_to_L8": {
+        "4": "3/34",
+        "5": "15/17",
+        "6": "7/34",
+        "7": "6/17",
+        "8": "63/17"
+      },
+      "euler_3torus_cage_closure": {
+        "C": 6,
+        "E": 68,
+        "F": 40,
+        "V": 34,
+        "cage_counts": {
+          "4^3.5^6.6^3": 2,
+          "5^12": 3,
+          "5^12.6^8": 1
+        },
+        "chi_T3": 0
+      },
+      "first_order_ring_W_per_site": "6232/4131",
+      "max_bond_d2": "33507/640000",
+      "min_nonbond_d2": "97/960",
+      "pauling_base_W": "3/2",
+      "space_group": "P6/mmm (No. 191, IZA DOH / Bosoite)",
+      "vertices_per_primitive_cell": 34
+    },
+    "sI": {
+      "bonds_per_primitive_cell": 92,
+      "cycles_per_cell_L4_to_L8": {
+        "4": 0,
+        "5": 48,
+        "6": 6,
+        "7": 0,
+        "8": 204
+      },
+      "cycles_per_site_L4_to_L8": {
+        "4": "0",
+        "5": "24/23",
+        "6": "3/23",
+        "7": "0",
+        "8": "102/23"
+      },
+      "euler_3torus_cage_closure": {
+        "C": 8,
+        "E": 92,
+        "F": 54,
+        "V": 46,
+        "cage_counts": {
+          "5^12": 2,
+          "5^12.6^2": 6
+        },
+        "chi_T3": 0
+      },
+      "first_order_ring_W_per_site": "25280/16767",
+      "max_bond_d2": "8329/152100",
+      "min_nonbond_d2": "121/900",
+      "pauling_base_W": "3/2",
+      "space_group": "Pm-3n (No. 223, IZA MEP)",
+      "vertices_per_primitive_cell": 46
+    },
+    "sII": {
+      "bonds_per_primitive_cell": 68,
+      "cycles_per_cell_L4_to_L8": {
+        "4": 0,
+        "5": 36,
+        "6": 4,
+        "7": 0,
+        "8": 156
+      },
+      "cycles_per_site_L4_to_L8": {
+        "4": "0",
+        "5": "18/17",
+        "6": "2/17",
+        "7": "0",
+        "8": "78/17"
+      },
+      "euler_3torus_cage_closure": {
+        "C": 6,
+        "E": 68,
+        "F": 40,
+        "V": 34,
+        "cage_counts": {
+          "5^12": 4,
+          "5^12.6^4": 2
+        },
+        "chi_T3": 0
+      },
+      "first_order_ring_W_per_site": "37373/24786",
+      "max_bond_d2": "49/450",
+      "min_nonbond_d2": "2983/11250",
+      "pauling_base_W": "3/2",
+      "space_group": "Fd-3m (No. 227, IZA MTN, primitive FCC of 136-site cubic)",
+      "vertices_per_primitive_cell": 34
+    }
+  },
+  "gate0_source_audit": {
+    "bytes": 40993,
+    "gate0_clean": true,
+    "sha256": "5cc6fd2af343d2863029fb106dc2d475727381dcb2758b4d6487b7c7c16f8698"
+  },
+  "handle": "clef-unfolds-quartet",
+  "ih_vs_ic_12bond_nagle_split": {
+    "Ic": {
+      "W_per_site_through_u12": "177859/118098",
+      "cumulants_kappa": {
+        "10": "36",
+        "12": "109",
+        "6": "2",
+        "8": "3"
+      },
+      "figure_eight_polymers_per_site": {
+        "6_plus_10_2vert_v2_12": "4",
+        "6_plus_6_v2_10": "12",
+        "6_plus_8_1vert_v2_12": "48",
+        "8_plus_8_2vert_v2_12": "0",
+        "total_2cycle_v2_12": "52"
+      },
+      "mayer_u12_exclusion_per_site": "-37",
+      "nagle_series_a": {
+        "10": "36",
+        "12": "111",
+        "6": "2",
+        "8": "3"
+      },
+      "simple_cycles_per_site": {
+        "10": "24",
+        "12": "94",
+        "6": "2",
+        "8": "3"
+      },
+      "six_ring_pair_overlaps_per_site": {
+        "v1_e0": "12",
+        "v2_e1": "18",
+        "v3_e2": "6"
+      }
+    },
+    "Ih": {
+      "W_per_site_through_u12": "88930/59049",
+      "cumulants_kappa": {
+        "10": "36",
+        "12": "112",
+        "6": "2",
+        "8": "3"
+      },
+      "figure_eight_polymers_per_site": {
+        "6_plus_10_2vert_v2_12": "7",
+        "6_plus_6_v2_10": "12",
+        "6_plus_8_1vert_v2_12": "48",
+        "8_plus_8_2vert_v2_12": "0",
+        "total_2cycle_v2_12": "55"
+      },
+      "mayer_u12_exclusion_per_site": "-37",
+      "nagle_series_a": {
+        "10": "36",
+        "12": "114",
+        "6": "2",
+        "8": "3"
+      },
+      "simple_cycles_per_site": {
+        "10": "24",
+        "12": "94",
+        "6": "2",
+        "8": "3"
+      },
+      "six_ring_pair_overlaps_per_site": {
+        "v1_e0": "12",
+        "v2_e1": "39/2",
+        "v3_e2": "3",
+        "v4_e3": "3/2"
+      }
+    },
+    "W_per_site_u12_Ih_minus_Ic": "1/118098",
+    "a12_Ih_minus_Ic": 3,
+    "blind_simple_cycles_through_L12": true,
+    "first_series_split_order": "u^12"
+  },
+  "ih_vs_ic_14bond_rebound": {
+    "Ic": {
+      "W_per_site_through_u14": "1601087/1062882",
+      "cumulant_kappa_14": "1062",
+      "mayer_u14_6x8_exclusion_per_site": "-144",
+      "nagle_a_14": "1068",
+      "simple_14_cycles_per_site": "582"
+    },
+    "Ih": {
+      "W_per_site_through_u14": "266848/177147",
+      "cumulant_kappa_14": "1038",
+      "mayer_u14_6x8_exclusion_per_site": "-144",
+      "nagle_a_14": "1044",
+      "simple_14_cycles_per_site": "582"
+    },
+    "W_per_site_u14_Ih_minus_Ic": "1/1062882",
+    "a14_Ih_minus_Ic": -24,
+    "blind_simple_cycles_through_L14": true,
+    "cancelled_fraction_of_u12_lead": "8/9"
+  },
+  "omen": "Pauling's Hexagonal Snowflake",
+  "sealed_seed_alignment": {
+    "pair_1_blind_d2": "1",
+    "pair_1_id": "ice_Ih_2H_vs_Ic_3C_shell2",
+    "pair_1_sep_d2": "25/24",
+    "pair_2_blind_d2": "2",
+    "pair_2_id": "tetra_4H_vs_8H2_7p28A_blind",
+    "pair_2_sep_d2": "11/4",
+    "seed_cert_path": "certs/car05_blind_crystal_seed.cert.json",
+    "seed_sha256": "e280923bfd84f29960706ad83f531f73e4c66a74136041083cf0ff9feac0a269"
+  },
+  "status": "WHITE"
+}
