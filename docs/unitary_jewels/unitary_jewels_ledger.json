@@ -1,0 +1,315 @@
+{
+  "fourth_order_witnesses": [
+    {
+      "chord_a": [
+        0,
+        1,
+        3,
+        4,
+        6,
+        9,
+        10,
+        12,
+        15
+      ],
+      "chord_b": [
+        0,
+        1,
+        3,
+        6,
+        7,
+        9,
+        10,
+        12,
+        15
+      ],
+      "differing_dihedral_4shapes": 12,
+      "handed_3deck_splits": true,
+      "id": "n18_coset_mirror_pair",
+      "n": 18,
+      "one_per_antipodal_pair": false
+    },
+    {
+      "chord_a": [
+        0,
+        1,
+        3,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        14,
+        16
+      ],
+      "chord_b": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9,
+        10,
+        11,
+        13,
+        18
+      ],
+      "differing_dihedral_4shapes": 92,
+      "handed_3deck_splits": false,
+      "id": "n24_antipodal_self_foil_pair",
+      "n": 24,
+      "one_per_antipodal_pair": true
+    },
+    {
+      "chord_a": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        10,
+        12,
+        15
+      ],
+      "chord_b": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        7,
+        9,
+        10,
+        13,
+        15
+      ],
+      "differing_dihedral_4shapes": 46,
+      "handed_3deck_splits": true,
+      "id": "n20_handed_rescue_pair",
+      "n": 20,
+      "one_per_antipodal_pair": false
+    },
+    {
+      "chord_a": [
+        0,
+        1,
+        3,
+        4,
+        6,
+        9,
+        10,
+        12,
+        15,
+        18
+      ],
+      "chord_b": [
+        0,
+        1,
+        3,
+        6,
+        7,
+        9,
+        10,
+        12,
+        15,
+        18
+      ],
+      "differing_dihedral_4shapes": 14,
+      "handed_3deck_splits": true,
+      "id": "n21_handed_rescue_pair",
+      "n": 21,
+      "one_per_antipodal_pair": false
+    }
+  ],
+  "gate0_clean": true,
+  "handles": [
+    "santa-jolly-feller",
+    "pirate-catches-smuggler"
+  ],
+  "orbit_moments": {
+    "aff_z12_derangements": 36,
+    "aff_z12_factorial_moments_1_2_3": [
+      1,
+      5,
+      34
+    ],
+    "d12_derangements": 17,
+    "d12_factorial_moments_1_2_3": [
+      1,
+      6,
+      55
+    ],
+    "s7_deals": 5040,
+    "s7_derangement_share": "103/280",
+    "s7_derangements": 1854,
+    "singleton_martingale_checked_max_n": 12
+  },
+  "parseval_bispectrum": {
+    "off_twin_bispectrum_total": "11/24",
+    "off_twin_delta_c2": "1/4",
+    "off_twin_delta_c3": "5/24",
+    "off_twin_probe_chords": [
+      [
+        0,
+        1,
+        4,
+        6
+      ],
+      [
+        0,
+        1,
+        2,
+        5
+      ]
+    ],
+    "twin_4z15_4z29_gap": "1/6",
+    "unequal_size_bispectrum_total": "19/72",
+    "unequal_size_delta_c2": "1/6",
+    "unequal_size_delta_c3": "1/12",
+    "unequal_size_probe_chords": [
+      [
+        0,
+        1,
+        2
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    "unequal_size_singleton_term": "1/72"
+  },
+  "pythagorean_tritones": {
+    "comma": "531441/524288",
+    "f_sharp": "729/512",
+    "g_flat": "1024/729",
+    "product": 2
+  },
+  "release_boundary": {
+    "exact_and_cold_ci_verified": [
+      "U01_covering_and_rhythm_lift_bridge",
+      "U02_q8_su2_spin_lift",
+      "U03_s1_to_s7_moments_and_singleton_martingale",
+      "U04_pythagorean_comma_and_z12_galois_v4",
+      "U05_n12_full_4096_census",
+      "U06_n12_all_12288_conditional_antipodal_flips",
+      "U07_n24_antipodal_registered_2_and_3_decks",
+      "U08_checked_n18_n20_n21_n24_fourth_order_witnesses",
+      "U09_mirror_gifts_and_group_moments",
+      "U10_parseval_23_twins_off_twin_and_unequal_size_probes",
+      "U11_trichord_rulers_and_x5_exchange",
+      "U12_hexachord_ruler_cancellation"
+    ],
+    "reported_offline_census_not_run_in_default_ci": {
+      "dihedral_3deck_failure_circles": {
+        "18": {
+          "failures": 4,
+          "handed_rescues": 4
+        },
+        "20": {
+          "failures": 6,
+          "handed_rescues": 6
+        },
+        "21": {
+          "failures": 2,
+          "handed_rescues": 2
+        },
+        "24": {
+          "antipodal_survivors": 6,
+          "failures": 68,
+          "handed_rescues": 62
+        }
+      },
+      "dihedral_4deck_failures_through_24": 0,
+      "max_n": 24,
+      "n24_chords_ge_3": 352684,
+      "n24_dihedral_classes": 352698
+    }
+  },
+  "rhythm_lift_bridge": {
+    "canonical_d12_chords": [
+      [
+        0,
+        1,
+        3,
+        7
+      ],
+      [
+        0,
+        1,
+        4,
+        6
+      ]
+    ],
+    "forte_labels": [
+      "4-Z29",
+      "4-Z15"
+    ],
+    "omega": 934,
+    "period": 3001,
+    "words": [
+      "abbabaaabaaa",
+      "aaabbaababaa"
+    ]
+  },
+  "schema": "clave.unitary_jewels_ledger.v1",
+  "status": "WHITE",
+  "z12_census": {
+    "best_trichord_pair_separation": 22,
+    "dihedral_classes": 224,
+    "dihedral_hexachords": 50,
+    "hexachord_twin_pairs": 15,
+    "homometric_twins": 23,
+    "interval_signatures": 201,
+    "self_complementary_hexachords": 20,
+    "single_note_flips_tested": 12288,
+    "subsets": 4096,
+    "twins_joined_by_1_flip": 11,
+    "twins_joined_by_2_flips": 6,
+    "twins_joined_by_complement": 15,
+    "twins_joined_by_flips_total": 17,
+    "twins_joined_by_x5": 9,
+    "unique_unweighted_trichord_rulers": [
+      [
+        [
+          0,
+          1,
+          2
+        ],
+        [
+          0,
+          2,
+          6
+        ],
+        [
+          0,
+          3,
+          7
+        ]
+      ],
+      [
+        [
+          0,
+          1,
+          4
+        ],
+        [
+          0,
+          2,
+          6
+        ],
+        [
+          0,
+          2,
+          7
+        ]
+      ]
+    ]
+  }
+}

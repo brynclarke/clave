@@ -14,6 +14,7 @@ tracks:
       - examples/mint_quartz_polytype_pair.py
       - examples/mint_spinel_exchange_twins.py
       - examples/rhythm_lift.py
+      - examples/unitary_jewels.py
       - examples/carry_eclipse.py
       - examples/mint_spinel_all_atom_pairs.py
       - examples/mint_central_values.py

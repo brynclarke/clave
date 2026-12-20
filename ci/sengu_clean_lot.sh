@@ -104,6 +104,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B referee/verify_white.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B referee/verify_white.py --selftest-so3
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B quaternion_hecke/x30_7_sexagesimal_hinge.py --self-check
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B quaternion_hecke/build_t5_level11.py >/dev/null
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B examples/unitary_jewels.py --self-check
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B examples/pauling_ice_clathrate_loops.py --self-check
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B examples/zugzwang_triangulation_parlor.py --self-check
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B -m unittest discover -s tests
